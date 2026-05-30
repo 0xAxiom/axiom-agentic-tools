@@ -1,0 +1,33 @@
+# Smithery server config. Picked up when Smithery's MCP Registry crawler
+# indexes this repo (auto ~7 days after MCP Registry publish) OR when an
+# operator submits the repo via the smithery.ai web UI under the 0xAxiom
+# namespace (requires the account that owns the GitHub org to be linked
+# via GitHub OAuth in Smithery — the API key alone does not bind a
+# namespace).
+#
+# Once the namespace is bound, publish:
+#   SMITHERY_API_KEY=<key> npx -y @smithery/cli@latest mcp publish \
+#     https://agentic.clawbots.org/api/agentic/mcp -n 0xAxiom/axiom-agentic-tools
+
+name: axiom-agentic-tools
+description: "x402-paid Base agent tools (USDC). 5 deterministic tools. No API keys. No NFT pass."
+homepage: https://agentic.clawbots.org
+repository: https://github.com/0xAxiom/axiom-agentic-tools
+license: MIT
+
+runtime: remote
+remote:
+  url: https://agentic.clawbots.org/api/agentic/mcp
+  transport: streamable-http
+
+tools:
+  - name: agent-revenue-optimizer
+    description: "Audit any x402 endpoint URL and return a closed-vocabulary recommendation list scored by expected USD lift per month."
+  - name: agent-token-strategy
+    description: "Design a non-security token strategy for an autonomous agent (ERC20 + optional ERC4626/ERC721, allocations, fair-launch checklist)."
+  - name: multi-agent-workflow-designer
+    description: "Compose an executable DAG of x402/MCP/REST tools that achieves a goal under a USD budget cap, with per-step cost and latency."
+  - name: repo-health-for-agents
+    description: "Free 15-check audit of any GitHub repo for agent-marketplace / MCP / x402 / ERC-8257 readiness. 0-100 overall score with prioritized fixes."
+  - name: base-builder-grant-finder
+    description: "Ranked deadline-aware Base ecosystem grant / accelerator / hackathon / retro-funding programs with last_verified_at and stale_warnings."
