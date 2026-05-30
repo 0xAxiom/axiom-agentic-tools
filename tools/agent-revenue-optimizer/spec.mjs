@@ -140,11 +140,11 @@ export const spec = {
   examples: [
     {
       input: {
-        endpoint_url: "https://axiom-tools-eight.vercel.app/api/agent-revenue-optimizer",
+        endpoint_url: "https://agentic.clawbots.org/api/agentic/tools/agent-revenue-optimizer",
         assumed_monthly_paid_calls: 1200,
       },
       output: {
-        endpoint_url: "https://axiom-tools-eight.vercel.app/api/agent-revenue-optimizer",
+        endpoint_url: "https://agentic.clawbots.org/api/agentic/tools/agent-revenue-optimizer",
         probed_at: "2026-05-29T17:42:00Z",
         verdict: "leaking-revenue",
         current_state: {
@@ -186,8 +186,8 @@ export const spec = {
         ],
         expected_lift_usd_per_month: 96,
         evidence: {
-          endpoint_probed: "https://axiom-tools-eight.vercel.app/api/agent-revenue-optimizer",
-          agent_card_probed: "https://axiom-tools-eight.vercel.app/.well-known/agent-card.json",
+          endpoint_probed: "https://agentic.clawbots.org/api/agentic/tools/agent-revenue-optimizer",
+          agent_card_probed: "https://agentic.clawbots.org/.well-known/agent-card.json",
           envelope_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
         },
       },

@@ -8,7 +8,7 @@ import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC } from "../api/_li
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
 
 function baseUrl() {
-  return (process.env.PUBLIC_BASE_URL || "https://axiom-agentic.vercel.app").replace(/\/$/, "");
+  return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
 }
 
 function payTo() {

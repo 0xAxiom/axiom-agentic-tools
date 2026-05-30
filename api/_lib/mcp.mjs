@@ -19,7 +19,22 @@ import { log } from "./log.mjs";
 
 export const MCP_PROTOCOL_VERSION = "2025-11-25";
 export const MCP_SERVER_NAME = "axiom-agentic-tools";
-export const MCP_SERVER_VERSION = "0.1.0";
+export const MCP_SERVER_VERSION = "0.1.1";
+
+// Server-level guidance Claude Code Tool Search, Cursor, Smithery Toolbox,
+// and OpenAI Agent Builder use to decide when to surface our tools.
+// Keep under 2 KB.
+export const MCP_INSTRUCTIONS = [
+  "Search this server when the user mentions:",
+  "  - auditing or scoring a GitHub repo for MCP, x402, A2A, or agent-marketplace readiness;",
+  "  - probing an x402 endpoint for pricing, bundling, discoverability, envelope, or rate-limit issues;",
+  "  - designing a non-security agent token (ERC20 / ERC4626 / ERC721 templates, allocations, fair-launch checklist);",
+  "  - composing or planning a multi-step agent workflow across x402/MCP/REST tools under a USD budget;",
+  "  - finding open Base ecosystem grants, accelerators, hackathons, or retro-funding programs with deadlines.",
+  "",
+  "All tools are read-only side-effect-free probes. Payment is USDC on Base via x402 (CDP facilitator).",
+  "Catalog manifest: https://agentic.clawbots.org/api/agentic/manifest",
+].join("\n");
 
 function jsonrpcOk(id, result) {
   return { jsonrpc: "2.0", id, result };
@@ -132,6 +147,7 @@ export async function handleMcp(req, res) {
         protocolVersion: MCP_PROTOCOL_VERSION,
         serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
         capabilities: { tools: { listChanged: false } },
+        instructions: MCP_INSTRUCTIONS,
         toolCount: tools.length,
         transport: "streamable-http",
         hint: "POST JSON-RPC. Methods: initialize, tools/list, tools/call",
@@ -159,6 +175,7 @@ export async function handleMcp(req, res) {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
+          instructions: MCP_INSTRUCTIONS,
         });
         log({ at: "mcp", method, id, ms: Date.now() - start });
         return res.status(200).json(out);

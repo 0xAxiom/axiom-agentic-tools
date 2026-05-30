@@ -9,7 +9,7 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 /**
  * SOURCES (per-entry endpoint URLs verified against deployed projects + public docs):
- *   - https://axiom-tools-eight.vercel.app/api/manifest                       (Axiom x402 lane)
+ *   - https://www.clawbots.org/api/tools/manifest                       (Axiom x402 lane)
  *   - https://github.com/0xAxiom/axiom-tools                                  (lane repo)
  *   - https://github.com/0xAxiom/normies-tools                                (normie-identity)
  *   - https://github.com/0xAxiom/opensea-tools                                (collection-stats)
@@ -24,7 +24,7 @@ const CATALOG_VERSION = "2026-05-29-r1";
 const TOOL_CATALOG = Object.freeze([
   {
     slug: "gas-oracle",
-    url: "https://axiom-tools-eight.vercel.app/api/gas-oracle",
+    url: "https://www.clawbots.org/api/tools/gas-oracle",
     protocol: "x402",
     category: "gas",
     price_usd: 0.01,
@@ -35,7 +35,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "contract-safety-scanner",
-    url: "https://axiom-tools-eight.vercel.app/api/contract-safety-scanner",
+    url: "https://www.clawbots.org/api/tools/contract-safety-scanner",
     protocol: "x402",
     category: "safety",
     price_usd: 0.25,
@@ -46,7 +46,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "collection-stats",
-    url: "https://axiom-tools-eight.vercel.app/api/collection-stats",
+    url: "https://www.clawbots.org/api/tools/collection-stats",
     protocol: "x402",
     category: "nft-market",
     price_usd: 0.05,
@@ -57,7 +57,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "sweep-quote",
-    url: "https://axiom-tools-eight.vercel.app/api/sweep-quote",
+    url: "https://www.clawbots.org/api/tools/sweep-quote",
     protocol: "x402",
     category: "nft-market",
     price_usd: 0.1,
@@ -68,7 +68,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "nft-collection-intel",
-    url: "https://axiom-tools-eight.vercel.app/api/nft-collection-intel",
+    url: "https://www.clawbots.org/api/tools/nft-collection-intel",
     protocol: "x402",
     category: "nft-market",
     price_usd: 0.15,
@@ -79,7 +79,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "wallet-risk-score",
-    url: "https://axiom-tools-eight.vercel.app/api/wallet-risk-score",
+    url: "https://www.clawbots.org/api/tools/wallet-risk-score",
     protocol: "x402",
     category: "wallet-risk",
     price_usd: 0.08,
@@ -90,7 +90,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "token-due-diligence",
-    url: "https://axiom-tools-eight.vercel.app/api/token-due-diligence",
+    url: "https://www.clawbots.org/api/tools/token-due-diligence",
     protocol: "x402",
     category: "token-due-diligence",
     price_usd: 0.2,
@@ -101,7 +101,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "ens-resolver",
-    url: "https://axiom-tools-eight.vercel.app/api/ens-resolver",
+    url: "https://www.clawbots.org/api/tools/ens-resolver",
     protocol: "x402",
     category: "identity",
     price_usd: 0.01,
@@ -112,7 +112,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "axiom-burn-stats",
-    url: "https://axiom-tools-eight.vercel.app/api/axiom-burn-stats",
+    url: "https://www.clawbots.org/api/tools/axiom-burn-stats",
     protocol: "x402",
     category: "tokenomics",
     price_usd: 0.02,
@@ -134,7 +134,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "axiom-narrative-pulse",
-    url: "https://axiom-tools-eight.vercel.app/api/axiom-narrative-pulse",
+    url: "https://www.clawbots.org/api/tools/axiom-narrative-pulse",
     protocol: "x402",
     category: "narrative",
     price_usd: 0.05,
@@ -145,7 +145,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "axiom-influence-impact",
-    url: "https://axiom-tools-eight.vercel.app/api/axiom-influence-impact",
+    url: "https://www.clawbots.org/api/tools/axiom-influence-impact",
     protocol: "x402",
     category: "influence",
     price_usd: 0.07,
@@ -156,7 +156,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "portfolio-rebalance-advisor",
-    url: "https://axiom-tools-eight.vercel.app/api/portfolio-rebalance-advisor",
+    url: "https://www.clawbots.org/api/tools/portfolio-rebalance-advisor",
     protocol: "x402",
     category: "portfolio",
     price_usd: 0.3,

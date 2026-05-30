@@ -6,28 +6,16 @@
  * /.well-known/agentic/openapi.json via vercel.json rewrite.
  */
 
-import { readFileSync, existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { list } from "../_lib/registry.mjs";
 import { buildOpenApi } from "../../scripts/_lib-openapi.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = path.resolve(__dirname, "../..");
-const OPENAPI_PATH = path.join(PROJECT_ROOT, "public/.well-known/agentic/openapi.json");
-
+// Always rebuild from registry at cold start. See manifest.mjs for rationale.
 let _cached = null;
 
 async function loadOpenApi() {
   if (_cached) return _cached;
-  if (existsSync(OPENAPI_PATH)) {
-    try {
-      _cached = JSON.parse(readFileSync(OPENAPI_PATH, "utf8"));
-      return _cached;
-    } catch { /* fall through */ }
-  }
   const specs = await list();
-  _cached = buildOpenApi(specs, { fallback: true });
+  _cached = buildOpenApi(specs, { fallback: false });
   return _cached;
 }
 

@@ -29,7 +29,7 @@ const FACILITATOR_TIMEOUT_MS = 15_000;
 // Self-hosted so the discovery surface does not depend on an external URL
 // that can move. Public spec: github.com/coinbase/x402/tree/main/specs.
 const BAZAAR_EXTENSION_SCHEMA_URL = (
-  (process.env.PUBLIC_BASE_URL || "https://axiom-agentic.vercel.app").replace(/\/$/, "")
+  (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "")
   + "/.well-known/schemas/x402-extension-bazaar-v2.json"
 );
 

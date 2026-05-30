@@ -188,7 +188,7 @@ export const spec = {
           {
             step_id: "s1",
             tool_slug: "gas-oracle",
-            tool_url: "https://axiom-tools-eight.vercel.app/api/gas-oracle",
+            tool_url: "https://www.clawbots.org/api/tools/gas-oracle",
             protocol: "x402",
             category: "gas",
             inputs: { network: "base" },
@@ -200,7 +200,7 @@ export const spec = {
           {
             step_id: "s2",
             tool_slug: "contract-safety-scanner",
-            tool_url: "https://axiom-tools-eight.vercel.app/api/contract-safety-scanner",
+            tool_url: "https://www.clawbots.org/api/tools/contract-safety-scanner",
             protocol: "x402",
             category: "safety",
             inputs: { address: "<collection_address>" },
@@ -212,7 +212,7 @@ export const spec = {
           {
             step_id: "s3",
             tool_slug: "sweep-quote",
-            tool_url: "https://axiom-tools-eight.vercel.app/api/sweep-quote",
+            tool_url: "https://www.clawbots.org/api/tools/sweep-quote",
             protocol: "x402",
             category: "nft-market",
             inputs: { collection: "<collection_address>", size: 5 },
@@ -266,7 +266,7 @@ export const spec = {
   trustSignals: {
     evidenceFieldRequired: true,
     dataSources: [
-      "https://axiom-tools-eight.vercel.app",
+      "https://www.clawbots.org",
       "https://docs.reservoir.tools",
       "https://docs.basescan.org",
       "https://docs.cdp.coinbase.com/x402",

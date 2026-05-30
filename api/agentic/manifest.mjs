@@ -9,28 +9,18 @@
  * Also reachable at /.well-known/agentic/manifest via vercel.json rewrite.
  */
 
-import { readFileSync, existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { list } from "../_lib/registry.mjs";
 import { buildManifest } from "../../scripts/_lib-manifest.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = path.resolve(__dirname, "../..");
-const MANIFEST_PATH = path.join(PROJECT_ROOT, "public/.well-known/agentic/manifest.json");
-
+// Always rebuild from registry at cold start so PUBLIC_BASE_URL changes
+// propagate without re-uploading prebuilt artifacts. Validation is cheap
+// (~50ms for 5 specs).
 let _cached = null;
 
 async function loadManifest() {
   if (_cached) return _cached;
-  if (existsSync(MANIFEST_PATH)) {
-    try {
-      _cached = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
-      return _cached;
-    } catch { /* fall through to rebuild */ }
-  }
   const specs = await list();
-  _cached = buildManifest(specs, { fallback: true });
+  _cached = buildManifest(specs, { fallback: false });
   return _cached;
 }
 

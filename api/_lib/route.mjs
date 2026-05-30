@@ -100,7 +100,7 @@ export function createAgenticRoute(spec, handler, opts = {}) {
     const inputCheck = validateInput(spec.inputSchema, input);
     if (!inputCheck.valid) {
       log({ requestId, slug: spec.slug, version: spec.version, status: 400, code: "bad_input", ms: Date.now() - start, errors: inputCheck.errors.slice(0, 5) });
-      return respondError(res, req, "bad_input", new Error(inputCheck.errors.map(e => `${e.path}: ${e.msg}`).join("; ")), { slug: spec.slug, errors: inputCheck.errors });
+      return respondError(res, req, "bad_input", new Error(inputCheck.errors.map(e => `${e.path}: ${e.msg}`).join("; ")), { slug: spec.slug, fieldErrors: inputCheck.errors });
     }
 
     // PAID GATE
