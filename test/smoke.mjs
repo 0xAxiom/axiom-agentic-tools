@@ -128,6 +128,11 @@ async function main() {
   if (manifest?.tools?.length > 0) {
     for (const tool of manifest.tools) {
       await checkBadInputBefore402(tool.slug);
+      // Free tools (priceUsd: 0) do not return a 402 envelope.
+      if (tool.priceUsd === 0) {
+        ok(`${tool.slug} declared free (skipping 402 envelope check)`);
+        continue;
+      }
       const example = tool.examples?.[0]?.input;
       if (example) await checkPaymentRequired(tool.slug, example);
     }

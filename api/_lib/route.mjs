@@ -77,7 +77,10 @@ export function createAgenticRoute(spec, handler, opts = {}) {
     }
 
     // Preview tier? Tighter rate limit, no payment, no output-schema validation.
-    const isPreview = req.query?.preview === "1" || req.query?.preview === "true";
+    // Flag is consumed in the [slug] dispatcher and re-attached to req._previewFlag
+    // so it doesn't leak into the validated input body.
+    const pf = req._previewFlag ?? req.query?.preview;
+    const isPreview = pf === "1" || pf === "true";
 
     // Rate limit (per-IP). Three distinct buckets:
     //   - tool   : paid endpoints, 60/hour

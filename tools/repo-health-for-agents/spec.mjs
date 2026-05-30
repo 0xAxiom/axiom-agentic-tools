@@ -167,12 +167,12 @@ export const spec = {
   examples: [
     {
       input: {
-        repo: "0xAxiom/axiom-agentic-tools",
-        deployed_url: "https://axiom-agentic-tools.vercel.app",
+        repo: "vercel/next.js",
+        deployed_url: "https://nextjs.org",
       },
       output: {
-        repo: "0xAxiom/axiom-agentic-tools",
-        deployed_url: "https://axiom-agentic-tools.vercel.app",
+        repo: "vercel/next.js",
+        deployed_url: "https://nextjs.org",
         default_branch: "main",
         overall_score: 72,
         category_scores: { discovery: 20, protocols: 18, payments: 22, registries: 12 },

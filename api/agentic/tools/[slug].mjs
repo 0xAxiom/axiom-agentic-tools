@@ -23,12 +23,16 @@ export default async function handler(req, res) {
   if (!entry) {
     return respondError(res, req, "not_found", new Error(`unknown tool: ${slug}`), { slug });
   }
-  // Strip Vercel dynamic-route params from req.query before the route layer
-  // merges query+body. Otherwise inputSchema additionalProperties:false rejects
-  // the slug as an unexpected field.
+  // Strip Vercel dynamic-route params + the route-layer-recognized `preview`
+  // query flag from req.query so neither leaks into the validated input
+  // payload (inputSchema additionalProperties:false would reject them).
+  // The `preview` flag is consumed by the route layer; keep it on req as
+  // a separate field.
   if (req.query && typeof req.query === "object") {
-    const { slug: _drop, ...rest } = req.query;
+    const previewFlag = req.query.preview;
+    const { slug: _slug, preview: _preview, ...rest } = req.query;
     req.query = rest;
+    req._previewFlag = previewFlag;
   }
   return entry.route(req, res);
 }
