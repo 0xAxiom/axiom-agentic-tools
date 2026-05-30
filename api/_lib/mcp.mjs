@@ -18,9 +18,27 @@ import { list, invoke } from "./registry.mjs";
 import { log } from "./log.mjs";
 
 export const MCP_PROTOCOL_VERSION = "2025-11-25";
+// MCP protocol versions we accept on `initialize`. Per the spec the server
+// MUST respond with the same protocolVersion the client requested when it
+// supports that version (returning a newer one is a spec violation that
+// causes spec-strict crawlers like 8004scan to mark the endpoint UNHEALTHY).
+// If the client requests something we don't recognise, we fall back to
+// MCP_PROTOCOL_VERSION (signalling "this is what we speak").
+const MCP_SUPPORTED_PROTOCOL_VERSIONS = new Set([
+  "2024-11-05",   // initial published MCP protocol
+  "2025-03-26",
+  "2025-06-18",
+  "2025-11-25",   // current — also our default
+]);
+function negotiateProtocolVersion(clientRequested) {
+  if (clientRequested && MCP_SUPPORTED_PROTOCOL_VERSIONS.has(clientRequested)) {
+    return clientRequested;
+  }
+  return MCP_PROTOCOL_VERSION;
+}
 export const MCP_SERVER_NAME = "axiom-agentic-tools";
 export const MCP_SERVER_TITLE = "Axiom Agentic Tools";
-export const MCP_SERVER_VERSION = "0.1.6";
+export const MCP_SERVER_VERSION = "0.1.16";
 export const MCP_SERVER_WEBSITE = "https://agentic.clawbots.org";
 export const MCP_SERVER_HOMEPAGE = "https://agentic.clawbots.org";
 // Canonical Axiom avatar — single source for every identity surface.
@@ -205,8 +223,9 @@ export async function handleMcp(req, res) {
   try {
     switch (method) {
       case "initialize": {
+        const negotiated = negotiateProtocolVersion(params?.protocolVersion);
         const out = jsonrpcOk(id, {
-          protocolVersion: MCP_PROTOCOL_VERSION,
+          protocolVersion: negotiated,
           capabilities: { tools: { listChanged: false } },
           serverInfo: {
             name: MCP_SERVER_NAME,
@@ -220,7 +239,7 @@ export async function handleMcp(req, res) {
           },
           instructions: MCP_INSTRUCTIONS,
         });
-        log({ at: "mcp", method, id, ms: Date.now() - start });
+        log({ at: "mcp", method, id, ms: Date.now() - start, clientVersion: params?.protocolVersion, negotiated });
         return res.status(200).json(out);
       }
       case "notifications/initialized": {

@@ -1,7 +1,7 @@
 {
   "name": "axiom-agentic-tools",
   "mcpName": "io.github.0xAxiom/axiom-agentic-tools",
-  "version": "0.1.6",
+  "version": "0.1.16",
   "private": true,
   "type": "module",
   "description": "Axiom's agentic.market / x402 Bazaar / MCP tool lane. x402-first, MCP-first, no NFT pass required.",
@@ -22,7 +22,9 @@
     "dev": "vercel dev"
   },
   "dependencies": {
+    "@coinbase/x402": "^2.1.0",
     "viem": "^2.21.0",
+    "x402": "^1.2.0",
     "x402-fetch": "^1.2.0"
   },
   "devDependencies": {
