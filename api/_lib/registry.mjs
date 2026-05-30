@@ -63,6 +63,19 @@ class Registry {
       }
       assertValidDescriptor(spec);
 
+      // If the spec declares a recurringHint, allow next_check_at on the
+      // output without breaking additionalProperties:false. Route layer
+      // injects the value at response time.
+      if (spec.recurringHint && spec.outputSchema?.properties && spec.outputSchema?.additionalProperties === false) {
+        if (!spec.outputSchema.properties.next_check_at) {
+          spec.outputSchema.properties.next_check_at = {
+            type: "string",
+            format: "date-time",
+            description: "ISO 8601 timestamp suggesting when the caller should re-invoke this tool. Derived from the tool's recurringHint.intervalSeconds.",
+          };
+        }
+      }
+
       let handler = async () => { throw new Error("handler missing"); };
       let previewHandler = null;
       if (existsSync(handlerPath)) {

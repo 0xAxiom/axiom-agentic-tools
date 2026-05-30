@@ -212,6 +212,12 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       return respondError(res, req, "output_schema_violation", new Error("handler returned no value"), { slug: spec.slug, tier });
     }
 
+    // Recurring-usage hint: every tool answers "when should this be called
+    // again?" via next_check_at. Read from spec.recurringHint.intervalSeconds.
+    if (spec.recurringHint?.intervalSeconds > 0 && typeof result === "object") {
+      result.next_check_at = new Date(Date.now() + spec.recurringHint.intervalSeconds * 1000).toISOString();
+    }
+
     // OUTPUT VALIDATION
     const outCheck = validateOutput(spec.outputSchema, result);
     if (!outCheck.valid) {

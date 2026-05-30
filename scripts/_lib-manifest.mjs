@@ -56,6 +56,7 @@ function toolEntry(spec, base) {
       x402Index: spec.marketplace?.x402Index || { autoCrawl: true },
     },
     deprecation: spec.deprecation || null,
+    recurringHint: spec.recurringHint || null,
     owner: spec.owner,
     supportUrl: spec.supportUrl,
   };

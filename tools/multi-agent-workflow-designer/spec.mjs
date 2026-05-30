@@ -279,6 +279,8 @@ export const spec = {
   deprecation: null,
   owner: { name: "Axiom", wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5" },
   supportUrl: "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  recurringHint: { intervalSeconds: 1209600, rationale: "Tool catalog + per-step prices drift bi-weekly. Re-plan after 14 days." },
+
 };
 
 export default spec;

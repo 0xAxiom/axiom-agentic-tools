@@ -249,6 +249,8 @@ export const spec = {
     wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
   },
   supportUrl: "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  recurringHint: { intervalSeconds: 1209600, rationale: "Repos change rapidly and marketplace checks evolve. Re-audit after 14 days." },
+
 };
 
 export default spec;
