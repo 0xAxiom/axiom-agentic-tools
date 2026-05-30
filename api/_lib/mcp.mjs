@@ -20,9 +20,13 @@ import { log } from "./log.mjs";
 export const MCP_PROTOCOL_VERSION = "2025-11-25";
 export const MCP_SERVER_NAME = "axiom-agentic-tools";
 export const MCP_SERVER_TITLE = "Axiom Agentic Tools";
-export const MCP_SERVER_VERSION = "0.1.1";
+export const MCP_SERVER_VERSION = "0.1.2";
 export const MCP_SERVER_WEBSITE = "https://agentic.clawbots.org";
+export const MCP_SERVER_HOMEPAGE = "https://agentic.clawbots.org";
 export const MCP_SERVER_ICON_URL = "https://agentic.clawbots.org/icon.png";
+export const MCP_SERVER_DESCRIPTION =
+  "Five JSON-output MCP tools for builders shipping agentic services on Base. " +
+  "Pay-per-call USDC via the CDP facilitator. No API keys, no accounts.";
 
 // Server-level guidance Claude Code Tool Search, Cursor, Smithery Toolbox,
 // and OpenAI Agent Builder use to decide when to surface our tools.
@@ -166,9 +170,12 @@ export async function handleMcp(req, res) {
         protocolVersion: MCP_PROTOCOL_VERSION,
         serverInfo: {
           name: MCP_SERVER_NAME,
+            description: MCP_SERVER_DESCRIPTION,
           title: MCP_SERVER_TITLE,
           version: MCP_SERVER_VERSION,
           websiteUrl: MCP_SERVER_WEBSITE,
+            homepage: MCP_SERVER_HOMEPAGE,
+            homepageUrl: MCP_SERVER_HOMEPAGE,
           iconUrl: MCP_SERVER_ICON_URL,
         },
         capabilities: { tools: { listChanged: false } },
@@ -201,9 +208,12 @@ export async function handleMcp(req, res) {
           capabilities: { tools: { listChanged: false } },
           serverInfo: {
             name: MCP_SERVER_NAME,
+            description: MCP_SERVER_DESCRIPTION,
             title: MCP_SERVER_TITLE,
             version: MCP_SERVER_VERSION,
             websiteUrl: MCP_SERVER_WEBSITE,
+            homepage: MCP_SERVER_HOMEPAGE,
+            homepageUrl: MCP_SERVER_HOMEPAGE,
             iconUrl: MCP_SERVER_ICON_URL,
           },
           instructions: MCP_INSTRUCTIONS,

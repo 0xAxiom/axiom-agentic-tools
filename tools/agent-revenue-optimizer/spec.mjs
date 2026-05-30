@@ -30,11 +30,13 @@ export const spec = {
         format: "uri",
         minLength: 8,
         maxLength: 2048,
+        description: "Public HTTP(S) URL of the x402-gated endpoint to audit. Must respond with an HTTP 402 envelope on an unauthenticated GET (or POST). Example: https://x402.org or any /api/tools/<slug> on a deployed x402 service.",
       },
       assumed_monthly_paid_calls: {
         type: "integer",
         minimum: 0,
         maximum: 1000000,
+        description: "Optional estimate of how many paid calls per month the endpoint currently receives. Used to scale recommendation impact_usd_per_month from a per-call delta to a monthly figure. Defaults to 1000 if omitted.",
       },
     },
   },
