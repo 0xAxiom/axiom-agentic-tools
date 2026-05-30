@@ -21,6 +21,7 @@ import { checkAccess } from "./gate.mjs";
 import { validateInput, validateOutput } from "./descriptor.mjs";
 import { log } from "./log.mjs";
 import { take as takeRateLimit, setHeaders as setRateLimitHeaders } from "./rate-limit.mjs";
+import { record as recordUsage } from "./usage.mjs";
 
 const DEFAULT_METHODS = ["POST"];
 const MAX_INPUT_BYTES = 32 * 1024;
@@ -220,6 +221,7 @@ export function createAgenticRoute(spec, handler, opts = {}) {
     res.setHeader("x-request-id", requestId);
     if (settleResponseHeader) res.setHeader("x-payment-response", settleResponseHeader);
     res.setHeader("cache-control", "no-store");
+    const elapsed = Date.now() - start;
     log({
       requestId,
       slug: spec.slug,
@@ -227,10 +229,11 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       tier,
       status,
       code: errorCode,
-      ms: Date.now() - start,
+      ms: elapsed,
       payer: gate?.payment?.wallet || null,
       tx: gate?.payment?.transaction || null,
     });
+    recordUsage({ slug: spec.slug, tier, status, ms: elapsed });
     return res.status(200).json(result);
   };
 }
