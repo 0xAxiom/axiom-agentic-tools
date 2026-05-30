@@ -16,9 +16,19 @@ export default async function handler(req, res) {
   if (!slug || typeof slug !== "string") {
     return respondError(res, req, "bad_input", new Error("missing slug"), {});
   }
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+    return respondError(res, req, "not_found", null, {});
+  }
   const entry = registry.get(slug);
   if (!entry) {
     return respondError(res, req, "not_found", new Error(`unknown tool: ${slug}`), { slug });
+  }
+  // Strip Vercel dynamic-route params from req.query before the route layer
+  // merges query+body. Otherwise inputSchema additionalProperties:false rejects
+  // the slug as an unexpected field.
+  if (req.query && typeof req.query === "object") {
+    const { slug: _drop, ...rest } = req.query;
+    req.query = rest;
   }
   return entry.route(req, res);
 }
