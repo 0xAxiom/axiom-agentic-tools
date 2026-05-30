@@ -10,3 +10,4 @@ dist/
 public/.well-known/agentic/manifest.json
 public/.well-known/agentic/openapi.json
 public/.well-known/agentic/tools/*.json
+.vercel
