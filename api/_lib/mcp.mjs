@@ -20,7 +20,7 @@ import { log } from "./log.mjs";
 export const MCP_PROTOCOL_VERSION = "2025-11-25";
 export const MCP_SERVER_NAME = "axiom-agentic-tools";
 export const MCP_SERVER_TITLE = "Axiom Agentic Tools";
-export const MCP_SERVER_VERSION = "0.1.4";
+export const MCP_SERVER_VERSION = "0.1.5";
 export const MCP_SERVER_WEBSITE = "https://agentic.clawbots.org";
 export const MCP_SERVER_HOMEPAGE = "https://agentic.clawbots.org";
 // Canonical Axiom avatar — single source for every identity surface.

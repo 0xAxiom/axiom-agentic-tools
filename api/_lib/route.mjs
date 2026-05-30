@@ -22,6 +22,7 @@ import { validateInput, validateOutput } from "./descriptor.mjs";
 import { log } from "./log.mjs";
 import { take as takeRateLimit, setHeaders as setRateLimitHeaders } from "./rate-limit.mjs";
 import { record as recordUsage } from "./usage.mjs";
+import { buildPaymentRequirements, encodePaymentRequiredHeader } from "./x402.mjs";
 
 const DEFAULT_METHODS = ["POST"];
 const MAX_INPUT_BYTES = 32 * 1024;
@@ -63,11 +64,32 @@ export function createAgenticRoute(spec, handler, opts = {}) {
     // CORS
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.setHeader("Access-Control-Allow-Methods", corsMethods);
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-PAYMENT");
-    res.setHeader("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE, X-Request-Id");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-PAYMENT, PAYMENT-SIGNATURE");
+    res.setHeader("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE, X-Request-Id, PAYMENT-REQUIRED, PAYMENT-RESPONSE");
 
     if (req.method === "OPTIONS") {
       return res.status(204).end();
+    }
+
+    // For paid tools, GET advertises payment requirements as a v2-compliant
+    // discovery probe: HTTP 402 + PAYMENT-REQUIRED header carrying base64
+    // PaymentRequired envelope. No input validation (GET has no body).
+    // Validators (Seller Tools, Bazaar crawlers) hit GET to inspect the
+    // resource's payment shape without needing to authenticate.
+    if (req.method === "GET" && !isFree && !allowedMethods.includes("GET")) {
+      const requirements = buildPaymentRequirements(req, {
+        priceUsd: String(spec.priceUsd),
+        description: spec.description,
+        maxTimeoutSeconds: spec.x402.maxTimeoutSeconds,
+        spec,
+      });
+      const envelope = { x402Version: 1, accepts: [requirements] };
+      res.setHeader("PAYMENT-REQUIRED", encodePaymentRequiredHeader(envelope));
+      res.setHeader("x-request-id", requestId);
+      res.setHeader("cache-control", "no-store");
+      log({ requestId, slug: spec.slug, version: spec.version, status: 402, code: "payment_required", ms: Date.now() - start, method: "GET", origin: "discovery-probe" });
+      res.status(402);
+      return res.json(envelope);
     }
 
     if (!allowedMethods.includes(req.method)) {
@@ -184,6 +206,7 @@ export function createAgenticRoute(spec, handler, opts = {}) {
         status = 402;
         errorCode = gate.errorCode || "payment_required";
         log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start });
+        res.setHeader("PAYMENT-REQUIRED", encodePaymentRequiredHeader(gate.envelope));
         res.setHeader("x-request-id", requestId);
         res.setHeader("cache-control", "no-store");
         res.status(402);

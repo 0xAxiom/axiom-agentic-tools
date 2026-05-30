@@ -19,6 +19,20 @@ export const DEFAULT_NETWORK = "base";
 export const DEFAULT_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
 export const DEFAULT_PAY_TO = "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5";
 
+/**
+ * Per the x402 v2 transport spec (specs/transports-v2/http.md), the canonical
+ * wire location for the PaymentRequired object is the base64-encoded
+ * `PAYMENT-REQUIRED` response header. We keep the JSON body too for
+ * backward-compatible v1 clients. Bazaar + CDP read the header.
+ */
+export function encodePaymentRequiredHeader(envelope) {
+  try {
+    return Buffer.from(JSON.stringify(envelope), "utf-8").toString("base64");
+  } catch {
+    return "";
+  }
+}
+
 const FACILITATOR_URL = (process.env.X402_FACILITATOR_URL || DEFAULT_FACILITATOR_URL).replace(/\/$/, "");
 const CDP_KEY_ID      = process.env.CDP_API_KEY_ID || null;
 const CDP_KEY_SECRET  = process.env.CDP_API_KEY_SECRET || null;
