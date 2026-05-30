@@ -4,6 +4,7 @@
 
 import { dollarsToAtomicUSDC, USDC_BASE_ADDR } from "../api/_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
+import { buildCodeSamples } from "../api/_lib/code-samples.mjs";
 
 function baseUrl() {
   return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
@@ -51,6 +52,7 @@ const X402_REQUIRED_SCHEMA = {
 };
 
 function pathItemForTool(spec, base) {
+  const exampleInput = spec.examples?.[0]?.input || {};
   return {
     post: {
       operationId: spec.slug,
@@ -66,6 +68,7 @@ function pathItemForTool(spec, base) {
       "x-bazaar-discoverable": !!spec.marketplace?.bazaar?.discoverable,
       "x-agentic-version": spec.version,
       "x-agentic-category": spec.category,
+      "x-codeSamples": buildCodeSamples({ slug: spec.slug, exampleInput }),
       requestBody: {
         required: true,
         content: {

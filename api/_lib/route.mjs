@@ -20,6 +20,7 @@ import { respondError } from "./errors.mjs";
 import { checkAccess } from "./gate.mjs";
 import { validateInput, validateOutput } from "./descriptor.mjs";
 import { log } from "./log.mjs";
+import { take as takeRateLimit, setHeaders as setRateLimitHeaders } from "./rate-limit.mjs";
 
 const DEFAULT_METHODS = ["POST"];
 const MAX_INPUT_BYTES = 32 * 1024;
@@ -69,6 +70,17 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       res.setHeader("Allow", corsMethods);
       log({ requestId, slug: spec.slug, version: spec.version, status: 405, code: "method_not_allowed", ms: Date.now() - start });
       return respondError(res, req, "method_not_allowed", new Error(`method ${req.method}`), { slug: spec.slug });
+    }
+
+    // Rate limit (per-IP). Emit RateLimit-* headers on every response — and
+    // 429 + Retry-After if exhausted. Matches agent-revenue-optimizer's own
+    // rate-limit-headers-present recommendation: we pass our own scorecard.
+    const rl = takeRateLimit(req, { tier: "tool", limit: 60, windowMs: 3600_000 });
+    setRateLimitHeaders(res, rl);
+    if (!rl.allowed) {
+      res.setHeader("Retry-After", String(rl.resetSec));
+      log({ requestId, slug: spec.slug, version: spec.version, status: 429, code: "rate_limited", ms: Date.now() - start });
+      return respondError(res, req, "rate_limited", new Error(`rate-limit exceeded`), { slug: spec.slug });
     }
 
     // Deprecation

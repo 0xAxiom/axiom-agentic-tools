@@ -6,6 +6,7 @@
 import { AGENTIC_TOOL_DESCRIPTOR_VERSION } from "../api/_lib/descriptor.mjs";
 import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC } from "../api/_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
+import { buildCodeSamples, buildMcpClientConfig } from "../api/_lib/code-samples.mjs";
 
 function baseUrl() {
   return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
@@ -20,6 +21,7 @@ function facilitator() {
 }
 
 function toolEntry(spec, base) {
+  const exampleInput = spec.examples?.[0]?.input || {};
   return {
     slug: spec.slug,
     name: spec.name,
@@ -42,6 +44,7 @@ function toolEntry(spec, base) {
     inputSchema: spec.inputSchema,
     outputSchema: spec.outputSchema,
     examples: spec.examples,
+    codeSamples: buildCodeSamples({ slug: spec.slug, exampleInput }),
     latencySlaMs: spec.latencySlaMs,
     freshness: spec.freshness,
     trustSignals: spec.trustSignals,
@@ -92,6 +95,7 @@ export function buildManifest(specs, opts = {}) {
       mcpRegistry: { eligible: true, namespace: `io.github.0xAxiom/${MCP_SERVER_NAME}` },
       smithery: { eligible: true, qualifiedName: `0xAxiom/${MCP_SERVER_NAME}` },
     },
+    mcpClient: buildMcpClientConfig(),
     count: specs.length,
     tools: specs.map(s => toolEntry(s, base)),
   };
