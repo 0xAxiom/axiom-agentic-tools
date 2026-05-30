@@ -48,6 +48,9 @@ function isRemoved(spec, now) {
 export function createAgenticRoute(spec, handler, opts = {}) {
   const allowedMethods = spec.allowedMethods || DEFAULT_METHODS;
   const corsMethods = [...new Set([...allowedMethods, "OPTIONS"])].join(", ");
+  const isFree = spec.priceUsd === 0;
+  const previewHandler = opts.previewHandler;
+  const freeTier = spec.marketplace?.freeTier || { enabled: isFree, limit: 50, windowSeconds: 86400 };
 
   return async function route(req, res) {
     const requestId = getRequestId(req);
@@ -72,14 +75,26 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       return respondError(res, req, "method_not_allowed", new Error(`method ${req.method}`), { slug: spec.slug });
     }
 
-    // Rate limit (per-IP). Emit RateLimit-* headers on every response — and
-    // 429 + Retry-After if exhausted. Matches agent-revenue-optimizer's own
-    // rate-limit-headers-present recommendation: we pass our own scorecard.
-    const rl = takeRateLimit(req, { tier: "tool", limit: 60, windowMs: 3600_000 });
+    // Preview tier? Tighter rate limit, no payment, no output-schema validation.
+    const isPreview = req.query?.preview === "1" || req.query?.preview === "true";
+
+    // Rate limit (per-IP). Three distinct buckets:
+    //   - tool   : paid endpoints, 60/hour
+    //   - free   : free tools (priceUsd:0), 50/day
+    //   - preview: ?preview=1 path, 10/hour
+    let rlConfig;
+    if (isPreview) {
+      rlConfig = { tier: "preview", limit: 10, windowMs: 3600_000 };
+    } else if (isFree) {
+      rlConfig = { tier: "free", limit: freeTier.limit, windowMs: (freeTier.windowSeconds || 86400) * 1000 };
+    } else {
+      rlConfig = { tier: "tool", limit: 60, windowMs: 3600_000 };
+    }
+    const rl = takeRateLimit(req, rlConfig);
     setRateLimitHeaders(res, rl);
     if (!rl.allowed) {
       res.setHeader("Retry-After", String(rl.resetSec));
-      log({ requestId, slug: spec.slug, version: spec.version, status: 429, code: "rate_limited", ms: Date.now() - start });
+      log({ requestId, slug: spec.slug, version: spec.version, status: 429, code: "rate_limited", ms: Date.now() - start, tier: rlConfig.tier });
       return respondError(res, req, "rate_limited", new Error(`rate-limit exceeded`), { slug: spec.slug });
     }
 
@@ -115,38 +130,70 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       return respondError(res, req, "bad_input", new Error(inputCheck.errors.map(e => `${e.path}: ${e.msg}`).join("; ")), { slug: spec.slug, fieldErrors: inputCheck.errors });
     }
 
-    // PAID GATE
-    let gate;
-    try {
-      gate = await checkAccess(req, {
-        priceUsd: String(spec.priceUsd),
-        resource: opts.resource,
-        description: spec.description,
-        maxTimeoutSeconds: spec.x402.maxTimeoutSeconds,
-        spec,
-      });
-    } catch (err) {
-      log({ requestId, slug: spec.slug, version: spec.version, status: 502, code: "upstream_unavailable", ms: Date.now() - start });
-      return respondError(res, req, "upstream_unavailable", err, { slug: spec.slug });
-    }
-
-    if (!gate.allowed) {
-      status = 402;
-      errorCode = gate.errorCode || "payment_required";
-      log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start });
+    // PREVIEW path: skip gate, call previewHandler, return 200.
+    if (isPreview) {
+      if (!previewHandler) {
+        log({ requestId, slug: spec.slug, version: spec.version, status: 400, code: "bad_input", ms: Date.now() - start, reason: "preview not supported" });
+        return respondError(res, req, "bad_input", new Error("preview not supported for this tool"), { slug: spec.slug, fieldErrors: [{ path: "?preview", msg: "preview not supported for this tool" }] });
+      }
+      let result;
+      try {
+        result = await previewHandler({ input, requestId, slug: spec.slug });
+      } catch (err) {
+        status = err?.httpStatus || 500;
+        errorCode = err?.code || "tool_error";
+        log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start, tier: "preview" });
+        return respondError(res, req, errorCode, err, { slug: spec.slug, tier: "preview" });
+      }
       res.setHeader("x-request-id", requestId);
       res.setHeader("cache-control", "no-store");
-      res.status(402);
-      return res.json(gate.envelope);
+      log({ requestId, slug: spec.slug, version: spec.version, tier: "preview", status: 200, ms: Date.now() - start });
+      return res.status(200).json({
+        preview: true,
+        full_endpoint: `${(process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "")}/api/agentic/tools/${spec.slug}`,
+        upgrade_cost_usd: spec.priceUsd,
+        result,
+      });
     }
 
-    tier = "payment";
-    const settleResponseHeader = gate.settleResponseHeader || null;
+    // FREE path: skip gate, no payment header, no settle.
+    let gate = null;
+    let settleResponseHeader = null;
+    if (isFree) {
+      tier = "free";
+    } else {
+      // PAID GATE
+      try {
+        gate = await checkAccess(req, {
+          priceUsd: String(spec.priceUsd),
+          resource: opts.resource,
+          description: spec.description,
+          maxTimeoutSeconds: spec.x402.maxTimeoutSeconds,
+          spec,
+        });
+      } catch (err) {
+        log({ requestId, slug: spec.slug, version: spec.version, status: 502, code: "upstream_unavailable", ms: Date.now() - start });
+        return respondError(res, req, "upstream_unavailable", err, { slug: spec.slug });
+      }
+
+      if (!gate.allowed) {
+        status = 402;
+        errorCode = gate.errorCode || "payment_required";
+        log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start });
+        res.setHeader("x-request-id", requestId);
+        res.setHeader("cache-control", "no-store");
+        res.status(402);
+        return res.json(gate.envelope);
+      }
+
+      tier = "payment";
+      settleResponseHeader = gate.settleResponseHeader || null;
+    }
 
     // HANDLER
     let result;
     try {
-      result = await handler({ input, tier, requestId, slug: spec.slug, payment: gate.payment });
+      result = await handler({ input, tier, requestId, slug: spec.slug, payment: gate?.payment || null });
     } catch (err) {
       status = err?.httpStatus || 500;
       errorCode = err?.code || "tool_error";
@@ -181,8 +228,8 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       status,
       code: errorCode,
       ms: Date.now() - start,
-      payer: gate.payment?.wallet || null,
-      tx: gate.payment?.transaction || null,
+      payer: gate?.payment?.wallet || null,
+      tx: gate?.payment?.transaction || null,
     });
     return res.status(200).json(result);
   };

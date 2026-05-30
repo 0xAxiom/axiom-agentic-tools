@@ -431,4 +431,25 @@ export async function handler({ input }) {
   };
 }
 
+/**
+ * Preview tier: probes the endpoint and returns just the verdict plus three
+ * `current_state` signals. Generates the upsell trigger — if verdict is
+ * leaking-revenue / discoverability-blocked / broken-envelope, the caller
+ * now has a concrete reason to pay for the full recommendation list.
+ */
+export async function previewHandler({ input, requestId, slug }) {
+  const full = await handler({ input, requestId, slug });
+  return {
+    verdict: full.verdict,
+    current_state: {
+      http_status_unauth: full.current_state.http_status_unauth,
+      bazaar_discoverable: full.current_state.bazaar_discoverable,
+      agent_card_present: full.current_state.agent_card_present,
+    },
+    evidence: {
+      endpoint_probed: full.evidence.endpoint_probed,
+    },
+  };
+}
+
 export default handler;

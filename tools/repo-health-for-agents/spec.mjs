@@ -10,10 +10,10 @@ export const spec = {
   version: "0.1.0",
   category: "agent-builder-tooling",
   description:
-    "Audits a public GitHub repository and optional deployed URL for agent marketplace, MCP, and x402 readiness. Runs a fixed checklist (agent-card, MCP descriptor, OpenAPI, llms.txt, x402 envelope, CDP facilitator, Bazaar discoverability, ERC-8257 registration, ERC-8004 identity, CI demo, schema drift, README marketplace mentions, license) with binary pass/fail and concrete evidence per check, returns an overall_score (0-100) from four 25-point category scores, and ranks prioritized fixes by score lift so an agent builder knows the next move.",
+    "Free agent-marketplace-readiness audit. Runs a 15-check scorecard (agent-card, MCP descriptor, OpenAPI, llms.txt, x402 envelope, CDP facilitator, Bazaar discoverability, ERC-8257 registration, ERC-8004 identity, CI demo, schema drift, README marketplace mentions, license) on any public GitHub repo plus an optional deployed URL. Returns overall_score (0-100), four 25-point category scores, and prioritized fixes ranked by score lift. Rate-limited 50 calls per IP per day; for higher volume call the paid tools the fix list points at (agent-revenue-optimizer, agent-token-strategy, multi-agent-workflow-designer, base-builder-grant-finder).",
   agentReadableSummary:
-    "Audit a GitHub repo and deployed URL for agent marketplace, MCP, and x402 readiness with a 15-check scorecard and prioritized fixes.",
-  priceUsd: 0.1,
+    "Free audit of any GitHub repo for agent-marketplace, MCP, and x402 readiness. 15-check scorecard with prioritized fixes.",
+  priceUsd: 0,
   x402: {
     network: "base",
     asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
@@ -236,8 +236,12 @@ export const spec = {
     ],
   },
   marketplace: {
-    bazaar: { discoverable: true },
-    agenticMarket: { eligible: true },
+    // Free tool: Bazaar only indexes paid resources, so flag false here.
+    // Discovery for this tool happens via MCP Registry / Smithery / mcp.so /
+    // Glama, plus the cross-link from clawbots.org.
+    bazaar: { discoverable: false },
+    agenticMarket: { eligible: false },
+    freeTier: { enabled: true, limit: 50, windowSeconds: 86400 },
   },
   deprecation: null,
   owner: {

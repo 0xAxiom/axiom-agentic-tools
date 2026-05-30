@@ -64,16 +64,20 @@ class Registry {
       assertValidDescriptor(spec);
 
       let handler = async () => { throw new Error("handler missing"); };
+      let previewHandler = null;
       if (existsSync(handlerPath)) {
         const handlerMod = await import(pathToFileURL(handlerPath).href);
         handler = handlerMod.handler || handlerMod.default;
         if (typeof handler !== "function") {
           throw new Error(`tools/${slug}/handler.mjs must export 'handler' or default function`);
         }
+        if (typeof handlerMod.previewHandler === "function") {
+          previewHandler = handlerMod.previewHandler;
+        }
       }
 
-      const route = createAgenticRoute(spec, handler);
-      this.entries.set(spec.slug, { spec, handler, route });
+      const route = createAgenticRoute(spec, handler, { previewHandler });
+      this.entries.set(spec.slug, { spec, handler, previewHandler, route });
     }
     this.loaded = true;
   }
