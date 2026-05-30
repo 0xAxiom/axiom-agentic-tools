@@ -1,67 +1,46 @@
 #!/usr/bin/env bash
-# Publish to Smithery (smithery.ai) as an external release.
-# Requires SMITHERY_API_KEY in the environment OR macOS Keychain at:
-#   security add-generic-password -s smithery.SMITHERY_API_KEY -a axiom -w '<key>'
+# publish-smithery.sh
 #
-# Spec: https://www.smithery.ai/docs/api-reference/servers/publish-a-server
+# Publishes the local smithery.yaml to Smithery's HTTP API.
 #
-# Run from anywhere:
-#   bash scripts/publish-smithery.sh
+# Requires SMITHERY_API_KEY to be present in the environment.
+#
+# Hint: read it from your own secret store. Examples:
+#   export SMITHERY_API_KEY="$(cat ~/.smithery-key)"           # plaintext file
+#   export SMITHERY_API_KEY="$(op item get smithery --fields api_key)"  # 1Password CLI
+#   export SMITHERY_API_KEY="$(security find-generic-password \
+#                              -a "$USER" -s 'smithery-api-key' -w)"   # macOS Keychain
+#
+# Get a key at https://smithery.ai → Settings → API keys.
 
 set -euo pipefail
 
-ORG="0xAxiom"
-NAME="axiom-agentic-tools"
-QUALIFIED="${ORG}/${NAME}"
-MCP_URL="https://agentic.clawbots.org/api/agentic/mcp"
-
 if [[ -z "${SMITHERY_API_KEY:-}" ]]; then
-  if command -v security >/dev/null; then
-    SMITHERY_API_KEY="$(security find-generic-password -a axiom -s smithery.SMITHERY_API_KEY -w 2>/dev/null || true)"
-  fi
-fi
-
-if [[ -z "${SMITHERY_API_KEY:-}" ]]; then
-  cat <<'EOF' >&2
+  cat >&2 <<EOF
 SMITHERY_API_KEY not set.
 
-To proceed:
-  1. Sign in to smithery.ai and create an API key.
-  2. Store it in Keychain:
-       security add-generic-password -s smithery.SMITHERY_API_KEY -a axiom -w '<your-key>'
-  3. Re-run this script.
+  1. Get a key at https://smithery.ai → Settings → API keys.
+  2. Export it as SMITHERY_API_KEY before running this script.
+
 EOF
-  exit 2
-fi
-
-PAYLOAD=$(cat <<EOF
-{
-  "releaseType": "external",
-  "name": "Axiom Agentic Tools",
-  "description": "x402-paid, Base-native agent tool surface. Pay USDC on Base per call. No API keys, no accounts, no NFT pass. 5 deterministic tools (agent-revenue-optimizer, agent-token-strategy, multi-agent-workflow-designer, repo-health-for-agents, base-builder-grant-finder).",
-  "transport": "streamable-http",
-  "mcpUrl": "${MCP_URL}",
-  "repositoryUrl": "https://github.com/${ORG}/${NAME}",
-  "homepageUrl": "https://agentic.clawbots.org",
-  "toolCount": 5
-}
-EOF
-)
-
-echo "==> publishing ${QUALIFIED} to Smithery"
-RESP=$(curl -s -w "\nHTTP_STATUS=%{http_code}" \
-  -X PUT "https://api.smithery.ai/servers/${QUALIFIED}/releases" \
-  -H "Authorization: Bearer ${SMITHERY_API_KEY}" \
-  -F "payload=${PAYLOAD}")
-STATUS="${RESP##*HTTP_STATUS=}"
-BODY="${RESP%HTTP_STATUS=*}"
-
-echo "${BODY}"
-echo "HTTP ${STATUS}"
-
-if [[ "${STATUS}" != "202" && "${STATUS}" != "200" ]]; then
-  echo "✗ Smithery publish failed (HTTP ${STATUS})" >&2
   exit 1
 fi
 
-echo "✓ Smithery accepted submission"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SMITHERY_YAML="${REPO_ROOT}/smithery.yaml"
+
+if [[ ! -f "${SMITHERY_YAML}" ]]; then
+  echo "smithery.yaml not found at ${SMITHERY_YAML}" >&2
+  exit 1
+fi
+
+echo "Publishing $(grep '^name:' "${SMITHERY_YAML}" | awk '{print $2}') to Smithery…"
+
+curl -fsS -X POST \
+  -H "Authorization: Bearer ${SMITHERY_API_KEY}" \
+  -H "Content-Type: application/yaml" \
+  --data-binary "@${SMITHERY_YAML}" \
+  https://api.smithery.ai/servers
+
+echo
+echo "Published. View at https://smithery.ai/servers"

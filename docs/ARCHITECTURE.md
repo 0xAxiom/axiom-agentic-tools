@@ -21,7 +21,7 @@ Be callable from:
 
 ## Why a separate lane
 
-The clawbots.org tool lane at `~/Github/axiom/website/api/_tools/` is
+The clawbots.org tool lane at `the parent website tool surface` is
 ERC-8257-first, Tool-Pass-first, on-chain-provenance-first. Agents on
 agentic.market want a simpler value contract: send USDC, get structured
 output, no NFT prerequisite.
@@ -178,15 +178,15 @@ Vercel project `axiom-agentic-tools`. Node 20+ ESM. Env vars (set via
 | `X402_PAY_TO`          | `0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5` |
 | `X402_NETWORK`         | `base` |
 | `BASE_RPC_URL`         | `https://mainnet.base.org` |
-| `PUBLIC_BASE_URL`      | `https://axiom-agentic.vercel.app` (or aliased subdomain) |
+| `PUBLIC_BASE_URL`      | `https://agentic.clawbots.org` (or aliased subdomain) |
 
 After deploy, the discovery surfaces live at:
 
-- `https://axiom-agentic.vercel.app/api/agentic/manifest`
-- `https://axiom-agentic.vercel.app/api/agentic/openapi.json`
-- `https://axiom-agentic.vercel.app/api/agentic/mcp`
-- `https://axiom-agentic.vercel.app/.well-known/agentic/manifest`
-- `https://axiom-agentic.vercel.app/.well-known/402index-verify.txt`
+- `https://agentic.clawbots.org/api/agentic/manifest`
+- `https://agentic.clawbots.org/api/agentic/openapi.json`
+- `https://agentic.clawbots.org/api/agentic/mcp`
+- `https://agentic.clawbots.org/.well-known/agentic/manifest`
+- `https://agentic.clawbots.org/.well-known/402index-verify.txt`
 
 See `DISCOVERY.md` for the marketplace listing playbook.
 

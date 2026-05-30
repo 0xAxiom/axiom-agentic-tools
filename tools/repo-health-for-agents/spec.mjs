@@ -36,7 +36,7 @@ export const spec = {
         type: "string",
         format: "uri",
         maxLength: 512,
-        description: "Optional deployed base URL to probe (e.g. https://axiom-agentic-tools.vercel.app)",
+        description: "Optional deployed base URL to probe (e.g. https://agentic.clawbots.org)",
       },
       branch: {
         type: "string",
@@ -182,7 +182,7 @@ export const spec = {
             category: "discovery",
             passed: true,
             weight: 5,
-            evidence: "https://axiom-agentic-tools.vercel.app/.well-known/agent-card returned 200",
+            evidence: "https://agentic.clawbots.org/.well-known/agent-card returned 200",
           },
         ],
         marketplace_listing_eligibility: {
@@ -201,7 +201,7 @@ export const spec = {
         evidence: {
           github_contents_url: "https://api.github.com/repos/0xAxiom/axiom-agentic-tools/contents/?ref=main",
           probes: [
-            { url: "https://axiom-agentic-tools.vercel.app/.well-known/agent-card", status: 200 },
+            { url: "https://agentic.clawbots.org/.well-known/agent-card", status: 200 },
           ],
         },
         evaluated_at: "2026-05-29T17:40:00Z",

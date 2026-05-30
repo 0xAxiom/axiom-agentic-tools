@@ -117,7 +117,7 @@ class Registry {
       method: "POST",
       url: `/api/agentic/tools/${slug}`,
       headers: {
-        host: process.env.PUBLIC_HOST || "axiom-agentic.vercel.app",
+        host: process.env.PUBLIC_HOST || "agentic.clawbots.org",
         "x-forwarded-proto": "https",
         ...headers,
       },

@@ -87,8 +87,8 @@ Captured live 2026-05-30 ~16:00 UTC after all P0 fixes deployed.
 
 ## Open follow-ups
 
-1. **MCP Registry publish** — push `0.1.5` and `0.1.6` so registry catches up with the icon-array schema fix (2025-12-11) and the current envelope code. Owner: Tyler (CLI install required).
-2. **Smithery re-ingest** — `homepage` + `sourceCodeUrl` need to be picked up from `smithery.yaml`. The API PUT does not persist; needs a manual "Re-sync" on the Smithery web UI. Owner: Tyler.
+1. **MCP Registry publish** — push `0.1.5` and `0.1.6` so registry catches up with the icon-array schema fix (2025-12-11) and the current envelope code. Owner: maintainer.(CLI install required).
+2. **Smithery re-ingest** — `homepage` + `sourceCodeUrl` need to be picked up from `smithery.yaml`. The API PUT does not persist; needs a manual "Re-sync" on the Smithery web UI. Owner: maintainer.
 3. **OpenAPI version refresh** — `agentic.clawbots.org/api/agentic/openapi.json` still reports `info.version: 0.1.5`. Likely cold-start cache or a `mcp.mjs`-derived field not re-fetched. Will resolve on next manifest regen / cold-start cycle.
 4. **Manifest endpoint** — `/api/agentic/manifest` returned `null` on most fields on initial probe; re-probe after warm-up to confirm.
 

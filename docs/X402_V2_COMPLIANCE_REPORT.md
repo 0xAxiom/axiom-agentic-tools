@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-30
 **Scope:** All 5 tools served by `agentic.clawbots.org/api/agentic/tools/:slug`
-**Deploy:** `axiom-agentic-tools-cbzvkvgv7-melteds-projects.vercel.app` → `agentic.clawbots.org` (v0.1.6)
+**Deploy:** `agentic.clawbots.org` (v0.1.6)
 **Spec source:** `github.com/coinbase/x402/blob/main/specs/x402-specification-v2.md` + `specs/extensions/bazaar.md`
 
 ## TL;DR
@@ -160,7 +160,7 @@ Access-Control-Expose-Headers: X-PAYMENT-RESPONSE, X-Request-Id, PAYMENT-REQUIRE
 
 ## Open follow-ups
 
-- MCP Registry latest published version is `0.1.4`; nothing was auto-published for `0.1.5` or `0.1.6`. `mcp-publisher` CLI not installed locally. Tyler can manually publish from CI or install the CLI.
+- MCP Registry latest published version is `0.1.4`; nothing was auto-published for `0.1.5` or `0.1.6`. Publish manually via `mcp-publisher` CLI or wire into CI.
 - Smithery API `PUT /servers/axiombot/axiom-agentic-tools` returns `201` but `homepage` / `sourceCodeUrl` remain `null` in the public response. `smithery.yaml` in the repo has the correct values; needs a Smithery re-ingest (web UI "Re-sync" button) to take effect.
 
 ## Re-validation hooks

@@ -13,11 +13,15 @@
  *   3. wallet has > tx cost ETH on Base
  *
  * Env:
- *   NET_PRIVATE_KEY   treasury wallet key (read once, never logged)
+ *   NET_PRIVATE_KEY   the operator key authorized for the agent ID, 0x +
+ *                     64 hex chars. Read once, never logged.
  *
- * Usage:
- *   NET_PRIVATE_KEY=$(security find-generic-password -a axiom \
- *     -s openclaw.NET_PRIVATE_KEY -w) node scripts/update-agent-uri.mjs
+ * Usage (hydrate from any secret store):
+ *   export NET_PRIVATE_KEY=0x<64-hex-chars>
+ *   # or, e.g., from macOS Keychain:
+ *   export NET_PRIVATE_KEY=$(security find-generic-password \
+ *                             -a "$USER" -s 'net-private-key' -w)
+ *   node scripts/update-agent-uri.mjs
  */
 
 import { createWalletClient, createPublicClient, http, encodeFunctionData } from "viem";

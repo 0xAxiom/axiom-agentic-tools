@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://axiom-agentic.vercel.app/.well-known/schemas/x402-extension-bazaar-v2.json",
+  "$id": "https://agentic.clawbots.org/.well-known/schemas/x402-extension-bazaar-v2.json",
   "title": "x402 Bazaar Extension v2",
   "description": "Self-hosted copy of the x402 v2 bazaar extension shape that Axiom emits on every paid 402 envelope. Mirrors the public x402 v2 bazaar extension spec; we host it ourselves so the discovery surface does not depend on an external URL that can move.",
   "type": "object",

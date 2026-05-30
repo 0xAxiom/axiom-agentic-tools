@@ -6,13 +6,16 @@
  * agentic.clawbots.org. Unblocks Bazaar / agentic.market / 402index indexing
  * for all 5 tools simultaneously.
  *
- * REQUIREMENTS (operator-side, never read by this script directly):
- *   1. X402_PRIVATE_KEY env var — operator's wallet private key
- *      Either:  export X402_PRIVATE_KEY=0x<64-hex-chars>
- *      Or:      X402_PRIVATE_KEY=$(security find-generic-password -a axiom \
- *                 -s openclaw.NET_PRIVATE_KEY -w) node scripts/self-pay-first-settle.mjs
- *   2. The wallet behind that key must hold ≥0.06 USDC on Base + a small
- *      amount of ETH for gas (~0.0005 ETH covers many txs).
+ * Requirements:
+ *   1. X402_PRIVATE_KEY env var — 0x + 64 hex chars of a funded wallet.
+ *      Hydrate from whatever secret store you use. Examples:
+ *        export X402_PRIVATE_KEY=0x<64-hex-chars-of-funded-wallet>
+ *        export X402_PRIVATE_KEY=$(cat ~/.x402-key)
+ *        export X402_PRIVATE_KEY=$(op item get x402-wallet --fields private_key)
+ *        export X402_PRIVATE_KEY=$(security find-generic-password \
+ *                                   -a "$USER" -s 'x402-private-key' -w)
+ *   2. The wallet must hold ≥0.06 USDC on Base + a small amount of ETH for
+ *      gas (~0.0005 ETH covers many txs).
  *
  * What this script does (in order):
  *   1. Builds a viem WalletClient on Base from X402_PRIVATE_KEY.

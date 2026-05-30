@@ -123,7 +123,7 @@ const TOOL_CATALOG = Object.freeze([
   },
   {
     slug: "normie-identity",
-    url: "https://normies-tools.vercel.app/api/normie-identity",
+    url: "https://www.clawbots.org/api/tools/normie-identity",
     protocol: "x402",
     category: "identity",
     price_usd: 0.03,

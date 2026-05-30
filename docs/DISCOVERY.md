@@ -74,7 +74,7 @@ Auto-crawler. Verifies domain ownership before letting you edit listings.
 1. POST your domain to the 402index.io claim endpoint:
    ```
    POST https://402index.io/api/v1/claim
-   { "domain": "axiom-agentic.vercel.app" }
+   { "domain": "agentic.clawbots.org" }
    ```
 2. Receive `{ token, verification_hash }`.
 3. Replace `public/.well-known/402index-verify.txt` with **only the
@@ -120,7 +120,7 @@ identity.
      "version": "0.1.0",
      "repository": { "url": "https://github.com/0xAxiom/axiom-agentic-tools", "source": "github" },
      "remotes": [
-       { "type": "streamable-http", "url": "https://axiom-agentic.vercel.app/api/agentic/mcp" }
+       { "type": "streamable-http", "url": "https://agentic.clawbots.org/api/agentic/mcp" }
      ]
    }
    ```
@@ -150,7 +150,7 @@ Independent registry. Does NOT auto-pull from MCP Registry.
 **Steps**:
 
 ```bash
-SMITHERY_API_KEY=$(security find-generic-password -a axiom -s smithery.SMITHERY_API_KEY -w)
+SMITHERY_API_KEY=<your Smithery API key>
 curl -X PUT https://api.smithery.ai/servers/0xAxiom/axiom-agentic-tools/releases \
   -H "Authorization: Bearer $SMITHERY_API_KEY" \
   -F 'payload={
@@ -158,9 +158,9 @@ curl -X PUT https://api.smithery.ai/servers/0xAxiom/axiom-agentic-tools/releases
     "name": "Axiom Agentic Tools",
     "description": "x402-paid Base-native agent tool surface.",
     "transport": "streamable-http",
-    "mcpUrl": "https://axiom-agentic.vercel.app/api/agentic/mcp",
+    "mcpUrl": "https://agentic.clawbots.org/api/agentic/mcp",
     "repositoryUrl": "https://github.com/0xAxiom/axiom-agentic-tools",
-    "homepageUrl": "https://axiom-agentic.vercel.app",
+    "homepageUrl": "https://agentic.clawbots.org",
     "toolCount": 5
   }'
 ```
@@ -178,7 +178,7 @@ Successful response is HTTP 202 with `{ deploymentId, status, mcpUrl, warnings[]
 
 ## 5. Cross-link from clawbots.org
 
-The existing `~/Github/axiom/website/public/.well-known/agent-card.json`
+The existing the parent website agent-card.json
 should grow a service entry pointing to this lane so the Axiom A2A surface
 mentions both lanes. (This is a follow-up PR on the website repo; out of
 scope for this lane's MVP.)

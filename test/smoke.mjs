@@ -2,7 +2,7 @@
 /**
  * Smoke tests against a running dev server (vercel dev or production URL).
  *
- *   BASE=https://axiom-agentic.vercel.app npm test
+ *   BASE=https://agentic.clawbots.org npm test
  *   BASE=http://localhost:3000           npm test
  *
  * Asserts the contracts the architecture commits to:
@@ -21,6 +21,13 @@ const BASE = (process.env.BASE || "http://localhost:3000").replace(/\/$/, "");
 const failures = [];
 function fail(label, msg) { failures.push({ label, msg }); }
 function ok(label) { process.stdout.write(`✓ ${label}\n`); }
+
+// Node's default undici headers limit is 16 KiB. The largest tools' v2
+// PAYMENT-REQUIRED response header (the base64-encoded envelope) approaches
+// ~24 KiB. curl/browsers/Python clients handle this fine; we just raise the
+// limit on the test client so the smoke can actually read the response.
+import { Agent, setGlobalDispatcher } from "undici";
+setGlobalDispatcher(new Agent({ maxResponseSize: -1, headersTimeout: 30_000, bodyTimeout: 30_000, maxHeaderSize: 128 * 1024 }));
 
 async function fetchJson(method, path, body, extra = {}) {
   const opts = { method, headers: { "content-type": "application/json", ...extra.headers } };
@@ -77,19 +84,31 @@ async function checkBadInputBefore402(slug) {
 }
 
 async function checkPaymentRequired(slug, validBody) {
-  const r = await fetchJson("POST", `/api/agentic/tools/${slug}`, validBody);
+  // Use GET discovery probe — same v2 envelope, no body validation needed.
+  const r = await fetchJson("GET", `/api/agentic/tools/${slug}`, undefined);
   if (r.status !== 402) return fail("402-envelope", `${slug}: expected 402, got ${r.status}`);
-  if (r.body?.x402Version !== 1) fail("402-envelope", `${slug}: x402Version=${r.body?.x402Version}`);
+  if (r.body?.x402Version !== 2) fail("402-envelope", `${slug}: x402Version=${r.body?.x402Version}, want 2`);
+  if (typeof r.body?.resource !== "object" || !r.body.resource?.url) {
+    fail("402-envelope", `${slug}: top-level resource{} missing or url empty`);
+  }
   if (!Array.isArray(r.body?.accepts) || r.body.accepts.length === 0) {
     return fail("402-envelope", `${slug}: accepts[] empty`);
   }
   const a = r.body.accepts[0];
   if (a.scheme !== "exact") fail("402-envelope", `${slug}: scheme=${a.scheme}`);
   if (a.network !== "base") fail("402-envelope", `${slug}: network=${a.network}`);
+  if (typeof a.amount !== "string") fail("402-envelope", `${slug}: amount missing or not string (v2 rename of maxAmountRequired)`);
+  if ("maxAmountRequired" in a) fail("402-envelope", `${slug}: v1 maxAmountRequired must be absent in v2`);
   if (a.asset !== "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913") fail("402-envelope", `${slug}: asset=${a.asset}`);
   if (a.extra?.name !== "USD Coin" || a.extra?.version !== "2") fail("402-envelope", `${slug}: extra=${JSON.stringify(a.extra)}`);
-  if (a.extensions?.bazaar?.discoverable !== true) fail("402-envelope", `${slug}: bazaar.discoverable missing`);
-  ok(`${slug} 402 envelope conformant`);
+  // Bazaar moved to top-level extensions.bazaar in v2 (was accepts[0].extensions.bazaar in v1).
+  if (r.body?.extensions?.bazaar?.discoverable !== true) {
+    fail("402-envelope", `${slug}: extensions.bazaar.discoverable missing at top level`);
+  }
+  if (r.body?.extensions?.bazaar?.info?.input?.type !== "http") {
+    fail("402-envelope", `${slug}: bazaar.info.input.type must be "http"`);
+  }
+  ok(`${slug} 402 envelope conformant (v2)`);
 }
 
 async function checkUnknownSlug() {
