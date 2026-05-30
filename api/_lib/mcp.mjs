@@ -20,10 +20,12 @@ import { log } from "./log.mjs";
 export const MCP_PROTOCOL_VERSION = "2025-11-25";
 export const MCP_SERVER_NAME = "axiom-agentic-tools";
 export const MCP_SERVER_TITLE = "Axiom Agentic Tools";
-export const MCP_SERVER_VERSION = "0.1.2";
+export const MCP_SERVER_VERSION = "0.1.3";
 export const MCP_SERVER_WEBSITE = "https://agentic.clawbots.org";
 export const MCP_SERVER_HOMEPAGE = "https://agentic.clawbots.org";
-export const MCP_SERVER_ICON_URL = "https://agentic.clawbots.org/icon.png";
+// Canonical Axiom avatar — single source for every identity surface.
+// Lives in the website repo at public/avatar.jpg, served by clawbots.org.
+export const MCP_SERVER_ICON_URL = "https://www.clawbots.org/avatar.jpg";
 export const MCP_SERVER_DESCRIPTION =
   "Five JSON-output MCP tools for builders shipping agentic services on Base. " +
   "Pay-per-call USDC via the CDP facilitator. No API keys, no accounts.";
