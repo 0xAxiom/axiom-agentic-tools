@@ -19,7 +19,10 @@ import { log } from "./log.mjs";
 
 export const MCP_PROTOCOL_VERSION = "2025-11-25";
 export const MCP_SERVER_NAME = "axiom-agentic-tools";
+export const MCP_SERVER_TITLE = "Axiom Agentic Tools";
 export const MCP_SERVER_VERSION = "0.1.1";
+export const MCP_SERVER_WEBSITE = "https://agentic.clawbots.org";
+export const MCP_SERVER_ICON_URL = "https://agentic.clawbots.org/icon.png";
 
 // Server-level guidance Claude Code Tool Search, Cursor, Smithery Toolbox,
 // and OpenAI Agent Builder use to decide when to surface our tools.
@@ -46,22 +49,38 @@ function jsonrpcError(id, code, message, data) {
 }
 
 function specToMcpTool(spec) {
+  // All Axiom tools are side-effect-free probes: GitHub Contents API reads,
+  // x402 envelope inspections, template lookups, curated-dataset filters.
+  // No tool mutates server-side state. No tool writes to onchain unless the
+  // caller pays via x402 (and even then the payment is the only state change).
   return {
     name: spec.slug,
-    description: spec.agentReadableSummary || spec.description,
+    title: spec.name,
+    description: spec.description,
     inputSchema: spec.inputSchema || { type: "object", properties: {} },
+    outputSchema: spec.outputSchema || { type: "object", properties: {} },
+    annotations: {
+      title: spec.name,
+      readOnlyHint: true,
+      idempotentHint: spec.freshness?.mode === "static" || spec.freshness?.mode === "cached",
+      destructiveHint: false,
+      openWorldHint: spec.freshness?.mode === "live",
+    },
     _meta: {
       priceUsd: spec.priceUsd,
       category: spec.category,
       tags: spec.tags || [],
       version: spec.version,
+      agentReadableSummary: spec.agentReadableSummary,
       x402: {
         network: spec.x402.network,
         asset: spec.x402.asset,
         payTo: spec.x402.payTo,
       },
+      recurringHint: spec.recurringHint || null,
       latencySlaMs: spec.latencySlaMs,
       freshness: spec.freshness,
+      marketplace: spec.marketplace,
     },
   };
 }
@@ -145,7 +164,13 @@ export async function handleMcp(req, res) {
       jsonrpc: "2.0",
       result: {
         protocolVersion: MCP_PROTOCOL_VERSION,
-        serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
+        serverInfo: {
+          name: MCP_SERVER_NAME,
+          title: MCP_SERVER_TITLE,
+          version: MCP_SERVER_VERSION,
+          websiteUrl: MCP_SERVER_WEBSITE,
+          iconUrl: MCP_SERVER_ICON_URL,
+        },
         capabilities: { tools: { listChanged: false } },
         instructions: MCP_INSTRUCTIONS,
         toolCount: tools.length,
@@ -174,7 +199,13 @@ export async function handleMcp(req, res) {
         const out = jsonrpcOk(id, {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
+          serverInfo: {
+            name: MCP_SERVER_NAME,
+            title: MCP_SERVER_TITLE,
+            version: MCP_SERVER_VERSION,
+            websiteUrl: MCP_SERVER_WEBSITE,
+            iconUrl: MCP_SERVER_ICON_URL,
+          },
           instructions: MCP_INSTRUCTIONS,
         });
         log({ at: "mcp", method, id, ms: Date.now() - start });

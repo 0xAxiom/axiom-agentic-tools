@@ -1,33 +1,68 @@
-# Smithery server config. Picked up when Smithery's MCP Registry crawler
-# indexes this repo (auto ~7 days after MCP Registry publish) OR when an
-# operator submits the repo via the smithery.ai web UI under the 0xAxiom
-# namespace (requires the account that owns the GitHub org to be linked
-# via GitHub OAuth in Smithery — the API key alone does not bind a
-# namespace).
-#
-# Once the namespace is bound, publish:
-#   SMITHERY_API_KEY=<key> npx -y @smithery/cli@latest mcp publish \
-#     https://agentic.clawbots.org/api/agentic/mcp -n 0xAxiom/axiom-agentic-tools
+# Smithery server config — picked up when Smithery's MCP Registry crawler
+# indexes this repo OR when an operator submits the repo via the
+# smithery.ai web UI (requires the GitHub account owning the 0xAxiom
+# org to be linked via GitHub OAuth in Smithery; the API key alone does
+# not bind a namespace).
 
 name: axiom-agentic-tools
-description: "x402-paid Base agent tools (USDC). 5 deterministic tools. No API keys. No NFT pass."
+displayName: Axiom Agentic Tools
+description: "x402-paid Base agent tools (USDC on Base). 5 deterministic JSON-output tools for builders shipping agentic services: revenue audit, token strategy, multi-agent workflow planning, marketplace-readiness audit (free), and Base ecosystem grant finder. No API keys, no accounts, no NFT pass."
 homepage: https://agentic.clawbots.org
+icon: https://agentic.clawbots.org/icon.png
 repository: https://github.com/0xAxiom/axiom-agentic-tools
 license: MIT
+keywords:
+  - x402
+  - agent-tools
+  - base
+  - mcp
+  - usdc
+  - tokenomics
+  - workflow
+  - repo-audit
+  - grants
+  - streamable-http
 
 runtime: remote
 remote:
   url: https://agentic.clawbots.org/api/agentic/mcp
   transport: streamable-http
 
+# All tools are read-only side-effect-free probes. Smithery uses these
+# annotations in the search-result UI to set caller expectations.
 tools:
   - name: agent-revenue-optimizer
-    description: "Audit any x402 endpoint URL and return a closed-vocabulary recommendation list scored by expected USD lift per month."
+    title: Agent Revenue Optimizer
+    description: "Probe any x402 endpoint URL and return a closed-vocabulary JSON recommendation list scored by expected USD lift per month. Each rec carries concrete evidence (URL probed, observed envelope field) and a lever enum (pricing, bundling, discoverability, envelope-fix, rate-limit, tier-add, facilitator-switch, schema-clarity). Use when the user is shipping or running an x402 endpoint and wants to know what to fix next."
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      openWorldHint: true
   - name: agent-token-strategy
-    description: "Design a non-security token strategy for an autonomous agent (ERC20 + optional ERC4626/ERC721, allocations, fair-launch checklist)."
+    title: Agent Token Strategy
+    description: "Generate a deployable non-security token strategy for an autonomous agent. Returns an ERC20 + optional ERC4626/ERC721 spec, percent-summing allocations, a 6-criterion fair-launch checklist mapped to the SEC Howey factors, and an estimated deploy cost on Base. Templates are sourced from $AXIOM + StakedAxiom (live on Base). Use when designing tokenomics for an agent project."
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      openWorldHint: false
   - name: multi-agent-workflow-designer
-    description: "Compose an executable DAG of x402/MCP/REST tools that achieves a goal under a USD budget cap, with per-step cost and latency."
+    title: Multi-Agent Workflow Designer
+    description: "Compose an executable DAG of x402/MCP/REST tools that achieves a user-stated goal under a USD budget cap. Picks steps from a curated 15-entry catalog (gas, contract safety, NFT, wallet-risk, token-DD, identity, narrative, influence, portfolio, etc.) and returns per-step cost + latency + a runnable JSON-RPC or shell-curl payload. Use when an agent needs a plan for a budgeted multi-step task."
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      openWorldHint: true
   - name: repo-health-for-agents
-    description: "Free 15-check audit of any GitHub repo for agent-marketplace / MCP / x402 / ERC-8257 readiness. 0-100 overall score with prioritized fixes."
+    title: Repo Health for Agents
+    description: "Free 15-check agent-marketplace-readiness audit of any public GitHub repo. Scores 0-100 across four 25-point categories (discovery, protocols, payments, registries). Each check carries pass/fail + concrete URL evidence. Returns marketplace_listing_eligibility booleans (agentic_market, mcp_registry, erc_8257, smithery) and prioritized fixes ranked by score lift. 50 calls per IP per day. Use as a first-pass audit before paid optimization."
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      openWorldHint: true
   - name: base-builder-grant-finder
-    description: "Ranked deadline-aware Base ecosystem grant / accelerator / hackathon / retro-funding programs with last_verified_at and stale_warnings."
+    title: Base Builder Grant Finder
+    description: "Return a ranked deadline-aware list of open Base ecosystem grants / accelerators / hackathons / retro-funding programs that match the caller's project stage and category. Every entry carries deadline, funding_range_usd, source_url, eligibility, match_score, and last_verified_at. Stale entries (>7d unverified) explicitly flagged. Use when an agent is helping a Base builder find funding."
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      openWorldHint: false

@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Axiom Agentic Tools — x402-paid Base agent tools</title>
+  <meta name="description" content="Five JSON-output MCP tools for builders shipping agentic services on Base. Pay-per-call USDC. No API keys. Audit your repo for free." />
+  <meta property="og:title" content="Axiom Agentic Tools" />
+  <meta property="og:description" content="Five JSON-output MCP tools for builders shipping agentic services on Base." />
+  <meta property="og:image" content="https://agentic.clawbots.org/icon.png" />
+  <meta property="og:url" content="https://agentic.clawbots.org" />
+  <link rel="icon" href="/icon.png" type="image/png" />
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --panel: #111111;
+      --panel2: #161616;
+      --line: #1f1f1f;
+      --line2: #2a2a2a;
+      --text: #f4f4f4;
+      --mute: #888;
+      --mute2: #555;
+      --green: #5ec27a;
+      --amber: #d6a85a;
+      --red: #d65a5a;
+      --accent: #7cb6ff;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: var(--bg); color: var(--text); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: var(--mono); }
+    pre { background: var(--panel); border: 1px solid var(--line); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+    button { font: inherit; cursor: pointer; }
+
+    /* Layout */
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+    section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+    section:last-child { border-bottom: 0; }
+    h2 { font-size: 24px; letter-spacing: -0.01em; margin-bottom: 4px; }
+    h3 { font-size: 17px; letter-spacing: -0.005em; margin-bottom: 6px; }
+    .sub { color: var(--mute); margin-bottom: 28px; font-size: 14px; }
+
+    /* Nav */
+    nav { display: flex; align-items: center; gap: 24px; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+    nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+    nav .brand img { width: 26px; height: 26px; border-radius: 6px; }
+    nav .links { display: flex; gap: 18px; margin-left: auto; color: var(--mute); }
+    nav .links a { color: var(--mute); }
+    nav .links a:hover { color: var(--text); }
+
+    /* Hero */
+    .hero { padding: 80px 0 60px; }
+    .hero h1 { font-size: 46px; line-height: 1.05; letter-spacing: -0.02em; max-width: 800px; margin-bottom: 18px; }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .hero p.lead { font-size: 18px; color: var(--mute); max-width: 640px; margin-bottom: 30px; }
+    .cta { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 8px; font-weight: 500; font-size: 14px; border: 1px solid transparent; transition: background 0.15s, border-color 0.15s; }
+    .btn-primary { background: var(--text); color: var(--bg); }
+    .btn-primary:hover { background: #fff; text-decoration: none; }
+    .btn-ghost { background: transparent; color: var(--text); border-color: var(--line2); }
+    .btn-ghost:hover { border-color: #444; text-decoration: none; }
+    .hero-meta { margin-top: 28px; color: var(--mute); font-size: 13px; display: flex; gap: 22px; flex-wrap: wrap; }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+    .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(94,194,122,0.6); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(94,194,122,0.6)} 70%{box-shadow:0 0 0 8px rgba(94,194,122,0)} 100%{box-shadow:0 0 0 0 rgba(94,194,122,0)} }
+
+    /* Tool grid */
+    .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; transition: border-color 0.15s; }
+    .card:hover { border-color: var(--line2); }
+    .card .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+    .card .name { font-weight: 600; font-size: 15px; }
+    .price { font-family: var(--mono); font-size: 13px; padding: 3px 7px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--line2); }
+    .price.free { color: var(--green); border-color: rgba(94,194,122,0.3); }
+    .card .desc { color: var(--mute); font-size: 13.5px; line-height: 1.5; margin: 6px 0 12px; }
+    .card .meta { display: flex; gap: 12px; font-size: 12px; color: var(--mute2); }
+    .card .slug { font-family: var(--mono); }
+
+    /* Audit form */
+    .audit { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+    .audit .audit-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; flex-wrap: wrap; gap: 8px; }
+    .audit-head .free-pill { font-size: 11px; padding: 3px 8px; border-radius: 4px; background: rgba(94,194,122,0.1); color: var(--green); border: 1px solid rgba(94,194,122,0.3); font-weight: 600; letter-spacing: 0.04em; }
+    .audit form { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    .audit input[type=text] { flex: 1; min-width: 250px; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; color: var(--text); font: inherit; font-family: var(--mono); font-size: 13.5px; }
+    .audit input[type=text]:focus { outline: none; border-color: var(--accent); }
+    .audit .btn-primary { flex-shrink: 0; }
+    .audit .result { margin-top: 22px; }
+    .audit .score-card { background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; padding: 20px; }
+    .audit .score-card .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+    .audit .score-card .repo { font-family: var(--mono); font-size: 13.5px; color: var(--mute); }
+    .audit .score-card .score-big { font-family: var(--mono); font-size: 48px; line-height: 1; font-weight: 600; }
+    .audit .score-card .score-big.good { color: var(--green); }
+    .audit .score-card .score-big.mid { color: var(--amber); }
+    .audit .score-card .score-big.bad { color: var(--red); }
+    .audit .score-card .score-big .max { color: var(--mute2); font-size: 22px; font-weight: 400; }
+    .audit .cat-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin-top: 10px; font-size: 12.5px; }
+    .audit .cat-bars .bar { display: flex; align-items: center; gap: 8px; }
+    .audit .cat-bars .label { color: var(--mute); min-width: 86px; }
+    .audit .cat-bars .track { flex: 1; height: 5px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+    .audit .cat-bars .fill { height: 100%; background: var(--accent); }
+    .audit .cat-bars .val { font-family: var(--mono); color: var(--mute); min-width: 38px; text-align: right; }
+    .audit .fixes { margin-top: 18px; }
+    .audit .fixes h4 { font-size: 13px; color: var(--mute); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .audit .fixes ol { list-style: none; counter-reset: f; }
+    .audit .fixes li { counter-increment: f; padding: 8px 0; border-top: 1px solid var(--line); display: flex; gap: 12px; align-items: flex-start; }
+    .audit .fixes li::before { content: "+" counter(f, decimal-leading-zero); font-family: var(--mono); color: var(--green); font-size: 12px; min-width: 28px; }
+    .audit .fixes .fix-text { flex: 1; font-size: 13.5px; }
+    .audit .fixes .lift { font-family: var(--mono); font-size: 12px; color: var(--mute); white-space: nowrap; }
+    .audit .upsell { margin-top: 16px; padding: 12px 14px; background: rgba(124,182,255,0.07); border: 1px solid rgba(124,182,255,0.2); border-radius: 8px; font-size: 13px; color: var(--mute); }
+    .audit .upsell strong { color: var(--text); }
+    .audit .err { color: var(--red); margin-top: 14px; font-size: 13.5px; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--mute); border-top-color: var(--text); border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Install tabs */
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+    .tab { padding: 8px 14px; background: transparent; color: var(--mute); border: 0; font-size: 13.5px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+    .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+    .tab:hover { color: var(--text); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .copy-wrap { position: relative; }
+    .copy-btn { position: absolute; top: 8px; right: 8px; background: var(--panel2); border: 1px solid var(--line2); color: var(--mute); padding: 4px 10px; border-radius: 5px; font-size: 11px; font-family: inherit; }
+    .copy-btn:hover { color: var(--text); border-color: var(--line2); }
+    .copy-btn.copied { color: var(--green); border-color: rgba(94,194,122,0.3); }
+
+    /* Pricing table */
+    .pricing { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .pricing table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .pricing th, .pricing td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line); }
+    .pricing th { background: var(--panel2); color: var(--mute); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .pricing td.tool { font-family: var(--mono); font-size: 13px; }
+    .pricing td.p { font-family: var(--mono); font-weight: 600; text-align: right; }
+    .pricing td.p.free { color: var(--green); }
+    .pricing tr:last-child td { border-bottom: 0; }
+
+    /* Marketplace badges */
+    .badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+    .badge { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .badge .name { font-weight: 500; }
+    .badge .status { font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 3px; }
+    .badge .status.live { background: rgba(94,194,122,0.1); color: var(--green); }
+    .badge .status.pending { background: rgba(214,168,90,0.1); color: var(--amber); }
+
+    /* Footer */
+    footer { padding: 36px 0; font-size: 12.5px; color: var(--mute2); border-top: 1px solid var(--line); }
+    footer .row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    footer a { color: var(--mute); }
+
+    @media (max-width: 640px) {
+      .hero { padding: 50px 0 36px; }
+      .hero h1 { font-size: 32px; }
+      .audit .cat-bars { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <div class="brand">
+    <img src="/icon.png" alt="" />
+    <span>Axiom Agentic Tools</span>
+  </div>
+  <div class="links">
+    <a href="#tools">Tools</a>
+    <a href="#audit">Free Audit</a>
+    <a href="#install">Install</a>
+    <a href="#pricing">Pricing</a>
+    <a href="/api/agentic/manifest">API</a>
+    <a href="https://github.com/0xAxiom/axiom-agentic-tools" target="_blank">GitHub</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <h1>Build, launch, monetize, and audit AI agents.<br><em>MCP + x402 powered.</em></h1>
+  <p class="lead">Five JSON-output tools for builders shipping agentic services on Base. Pay-per-call USDC via the CDP facilitator. No API keys. No accounts. No NFT pass.</p>
+  <div class="cta">
+    <a href="#install" class="btn btn-primary" data-event="cta-install">Install MCP →</a>
+    <a href="#audit" class="btn btn-ghost" data-event="cta-audit">Try Repo Health (free)</a>
+    <a href="/api/agentic/manifest" class="btn btn-ghost" target="_blank" data-event="cta-api">View API</a>
+  </div>
+  <div class="hero-meta">
+    <span><span class="pulse"></span> <span id="meta-tool-count">…</span> tools live</span>
+    <span>MCP <span id="meta-mcp-version">…</span></span>
+    <span>CDP facilitator</span>
+    <span id="meta-paid-calls" style="display:none;"></span>
+  </div>
+</section>
+
+<section id="tools">
+  <h2>Tools</h2>
+  <p class="sub">Each tool returns JSON with closed-vocabulary enums and concrete evidence fields. Agent-callable inside DAGs, not LLM prose.</p>
+  <div class="grid" id="tool-grid"><div style="color:var(--mute);">loading…</div></div>
+</section>
+
+<section id="audit">
+  <div class="audit">
+    <div class="audit-head">
+      <div>
+        <h2 style="margin-bottom:4px;">Free repo audit</h2>
+        <p class="sub" style="margin-bottom:0;">15 checks across discovery, protocols, payments, registries. Score from 0 to 100. Rate-limited: 50 / IP / day.</p>
+      </div>
+      <span class="free-pill">FREE • 50/DAY</span>
+    </div>
+    <form id="audit-form">
+      <input type="text" id="audit-input" placeholder="owner/repo  (e.g. vercel/next.js, modelcontextprotocol/registry)" autocomplete="off" />
+      <button class="btn btn-primary" type="submit" id="audit-btn">Run audit</button>
+    </form>
+    <div class="result" id="audit-result"></div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Install</h2>
+  <p class="sub">One paste. No build step. Works on every major MCP client.</p>
+  <div class="tabs" id="install-tabs">
+    <button class="tab active" data-tab="claude">Claude Code</button>
+    <button class="tab" data-tab="cursor">Cursor</button>
+    <button class="tab" data-tab="cline">Cline</button>
+    <button class="tab" data-tab="windsurf">Windsurf</button>
+  </div>
+  <div class="tab-panel active" data-panel="claude">
+    <div class="copy-wrap">
+      <pre id="snippet-claude">loading…</pre>
+      <button class="copy-btn" data-copy="snippet-claude">Copy</button>
+    </div>
+  </div>
+  <div class="tab-panel" data-panel="cursor">
+    <div class="copy-wrap">
+      <pre id="snippet-cursor">loading…</pre>
+      <button class="copy-btn" data-copy="snippet-cursor">Copy</button>
+    </div>
+  </div>
+  <div class="tab-panel" data-panel="cline">
+    <div class="copy-wrap">
+      <pre id="snippet-cline">loading…</pre>
+      <button class="copy-btn" data-copy="snippet-cline">Copy</button>
+    </div>
+  </div>
+  <div class="tab-panel" data-panel="windsurf">
+    <div class="copy-wrap">
+      <pre id="snippet-windsurf">loading…</pre>
+      <button class="copy-btn" data-copy="snippet-windsurf">Copy</button>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <h2>Pricing</h2>
+  <p class="sub">Paid per call in USDC on Base via CDP facilitator. No subscriptions. No monthly minimums.</p>
+  <div class="pricing">
+    <table id="pricing-table">
+      <thead><tr><th>Tool</th><th>What it does</th><th style="text-align:right;">Price</th></tr></thead>
+      <tbody><tr><td colspan="3" style="color:var(--mute);">loading…</td></tr></tbody>
+    </table>
+  </div>
+  <p style="margin-top:14px; font-size:12.5px; color:var(--mute);">Every paid tool also exposes <code>?preview=1</code> returning a 200 OK strict subset (10/h rate limit) so agents can validate shape before committing payment.</p>
+</section>
+
+<section id="marketplace">
+  <h2>Marketplace presence</h2>
+  <p class="sub">Live on the discovery surfaces that matter.</p>
+  <div class="badges">
+    <div class="badge"><span class="name">MCP Registry</span><span class="status live">LIVE v0.1.1</span></div>
+    <div class="badge"><span class="name">402index.io</span><span class="status live">VERIFIED</span></div>
+    <div class="badge"><span class="name">x402-foundation/x402</span><span class="status pending">PR #2523</span></div>
+    <div class="badge"><span class="name">mcp.so</span><span class="status pending">Issue #2570</span></div>
+    <div class="badge"><span class="name">Smithery</span><span class="status pending">REVIEW</span></div>
+    <div class="badge"><span class="name">CDP Bazaar</span><span class="status pending">INDEXING</span></div>
+  </div>
+</section>
+
+<section id="api">
+  <h2>API examples</h2>
+  <p class="sub">Probe any endpoint. Free preview. Or sign and pay.</p>
+  <div id="api-examples">loading…</div>
+</section>
+
+<footer>
+  <div class="row">
+    <span>Axiom Agentic Tools · MIT · <a href="https://github.com/0xAxiom/axiom-agentic-tools">github.com/0xAxiom/axiom-agentic-tools</a></span>
+    <span>Built by <a href="https://www.clawbots.org" target="_blank">Axiom</a> on Base. <span id="footer-commit"></span></span>
+  </div>
+</footer>
+
+</div>
+
+<script>
+(async function() {
+  'use strict';
+
+  // ─── analytics ─────────────────────────────────────────────────────────
+  // Best-effort fire-and-forget event ping. POST falls back to a no-op image
+  // beacon so we still get pageviews even if /api/agentic/event 404s in dev.
+  function track(event, props) {
+    const body = { event, props: props || {}, ts: new Date().toISOString(), path: location.pathname };
+    fetch('/api/agentic/event', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).catch(function() { /* ignore */ });
+  }
+  track('homepage_view');
+
+  document.querySelectorAll('[data-event]').forEach(function(el) {
+    el.addEventListener('click', function() { track('cta_click', { id: el.getAttribute('data-event') }); });
+  });
+
+  // ─── fetch manifest (source of truth) ──────────────────────────────────
+  let manifest;
+  try {
+    const r = await fetch('/api/agentic/manifest');
+    manifest = await r.json();
+  } catch (e) {
+    document.getElementById('tool-grid').innerHTML = '<div style="color:var(--red);">failed to load /api/agentic/manifest</div>';
+    return;
+  }
+
+  // ─── hero meta ─────────────────────────────────────────────────────────
+  document.getElementById('meta-tool-count').textContent = manifest.tools.length;
+  document.getElementById('meta-mcp-version').textContent = manifest.server.mcpProtocolVersion;
+
+  // ─── tool grid ─────────────────────────────────────────────────────────
+  const grid = document.getElementById('tool-grid');
+  grid.innerHTML = '';
+  manifest.tools.forEach(function(t) {
+    const priceLabel = t.priceUsd === 0 ? 'FREE' : ('$' + t.priceUsd.toFixed(2));
+    const priceCls = t.priceUsd === 0 ? 'price free' : 'price';
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<div class="top"><span class="name">' + esc(t.name) + '</span><span class="' + priceCls + '">' + priceLabel + '</span></div>' +
+      '<div class="desc">' + esc(t.agentReadableSummary) + '</div>' +
+      '<div class="meta">' +
+        '<span class="slug">' + esc(t.slug) + '</span>' +
+        '<span>' + esc(t.category) + '</span>' +
+        '<span>re-check ' + Math.round((t.recurringHint ? t.recurringHint.intervalSeconds : 0) / 86400) + 'd</span>' +
+      '</div>';
+    card.addEventListener('click', function() { track('tool_card_click', { slug: t.slug, priceUsd: t.priceUsd }); });
+    grid.appendChild(card);
+  });
+
+  // ─── install snippets ──────────────────────────────────────────────────
+  const mc = manifest.mcpClient || {};
+  setSnippet('snippet-claude', mc.claudeCode || '# missing');
+  setSnippet('snippet-cursor', '~/.cursor/mcp.json\n\n' + JSON.stringify({ mcpServers: mc.cursorJson || {} }, null, 2));
+  setSnippet('snippet-cline', JSON.stringify(mc.clineJson || {}, null, 2));
+  setSnippet('snippet-windsurf', '~/.codeium/windsurf/mcp_config.json\n\n' + JSON.stringify({
+    mcpServers: { 'axiom-agentic-tools': { serverUrl: manifest.server.mcpEndpoint } }
+  }, null, 2));
+
+  document.querySelectorAll('#install-tabs .tab').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const which = btn.getAttribute('data-tab');
+      document.querySelectorAll('#install-tabs .tab').forEach(function(b) { b.classList.toggle('active', b === btn); });
+      document.querySelectorAll('.tab-panel').forEach(function(p) { p.classList.toggle('active', p.getAttribute('data-panel') === which); });
+      track('install_tab', { tab: which });
+    });
+  });
+
+  document.querySelectorAll('.copy-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const id = btn.getAttribute('data-copy');
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text).then(function() {
+        btn.textContent = 'Copied';
+        btn.classList.add('copied');
+        track('install_copy', { id: id });
+        setTimeout(function() { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1600);
+      });
+    });
+  });
+
+  // ─── pricing table ─────────────────────────────────────────────────────
+  const pbody = document.querySelector('#pricing-table tbody');
+  pbody.innerHTML = '';
+  manifest.tools.forEach(function(t) {
+    const priceLabel = t.priceUsd === 0 ? 'FREE' : ('$' + t.priceUsd.toFixed(2));
+    const priceCls = t.priceUsd === 0 ? 'p free' : 'p';
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td class="tool">' + esc(t.slug) + '</td>' +
+                   '<td>' + esc(t.agentReadableSummary) + '</td>' +
+                   '<td class="' + priceCls + '">' + priceLabel + '</td>';
+    pbody.appendChild(tr);
+  });
+
+  // ─── api examples (use first paid tool's codeSamples) ──────────────────
+  const apiBox = document.getElementById('api-examples');
+  apiBox.innerHTML = '';
+  const exampleTool = manifest.tools.find(function(t) { return t.priceUsd === 0; }) || manifest.tools[0];
+  const samples = exampleTool.codeSamples || [];
+  samples.forEach(function(s, i) {
+    const wrap = document.createElement('div');
+    wrap.className = 'copy-wrap';
+    wrap.style.marginBottom = '14px';
+    wrap.innerHTML = '<div style="font-size:13px;color:var(--mute);margin-bottom:6px;">' + esc(s.title || (s.lang + ' / ' + s.client)) + '  ·  <code style="color:var(--mute2);font-size:12px;">' + esc(exampleTool.slug) + '</code></div>' +
+                     '<pre id="api-sample-' + i + '">' + esc(s.code) + '</pre>' +
+                     '<button class="copy-btn" data-copy="api-sample-' + i + '">Copy</button>';
+    apiBox.appendChild(wrap);
+  });
+  apiBox.querySelectorAll('.copy-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const id = btn.getAttribute('data-copy');
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard.writeText(text).then(function() {
+        btn.textContent = 'Copied'; btn.classList.add('copied');
+        track('api_copy', { id: id });
+        setTimeout(function() { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1600);
+      });
+    });
+  });
+
+  // ─── footer health ──────────────────────────────────────────────────────
+  try {
+    const h = await (await fetch('/api/agentic/health')).json();
+    document.getElementById('footer-commit').textContent = h.commit ? '· ' + h.commit.slice(0, 7) : '';
+  } catch {}
+
+  // ─── audit form ─────────────────────────────────────────────────────────
+  const form = document.getElementById('audit-form');
+  const input = document.getElementById('audit-input');
+  const btn = document.getElementById('audit-btn');
+  const result = document.getElementById('audit-result');
+
+  form.addEventListener('submit', async function(ev) {
+    ev.preventDefault();
+    const repo = input.value.trim();
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+      result.innerHTML = '<div class="err">enter owner/repo, e.g. vercel/next.js</div>';
+      return;
+    }
+    track('audit_submit', { repo: repo });
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Auditing…';
+    result.innerHTML = '<div style="color:var(--mute);font-size:13px;">probing GitHub Contents API + /.well-known surfaces…</div>';
+    try {
+      const r = await fetch('/api/agentic/tools/repo-health-for-agents', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ repo: repo }),
+      });
+      const body = await r.json();
+      if (r.ok && body.overall_score != null) {
+        renderAudit(body);
+        track('audit_success', { repo: repo, score: body.overall_score });
+      } else {
+        const detail = (body.fieldErrors || []).map(function(e) { return e.path + ': ' + e.msg; }).join('; ') || (body.message || ('HTTP ' + r.status));
+        result.innerHTML = '<div class="err">' + esc(detail) + '</div>';
+        track('audit_error', { repo: repo, status: r.status, code: body.code });
+      }
+    } catch (err) {
+      result.innerHTML = '<div class="err">' + esc(err.message) + '</div>';
+      track('audit_error', { repo: repo, err: err.message });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Run audit';
+    }
+  });
+
+  function renderAudit(d) {
+    const grade = d.overall_score >= 70 ? 'good' : d.overall_score >= 40 ? 'mid' : 'bad';
+    const cats = d.category_scores || {};
+    const fixes = (d.prioritized_fixes || []).slice(0, 5);
+    let html = '<div class="score-card">';
+    html += '<div class="top"><div class="repo">' + esc(d.repo) + '</div><div class="score-big ' + grade + '">' + d.overall_score + '<span class="max">/100</span></div></div>';
+    html += '<div class="cat-bars">';
+    Object.keys(cats).forEach(function(k) {
+      const v = cats[k];
+      const pct = (v / 25) * 100;
+      html += '<div class="bar"><span class="label">' + esc(k) + '</span><span class="track"><span class="fill" style="width:' + pct + '%"></span></span><span class="val">' + v + '/25</span></div>';
+    });
+    html += '</div>';
+    if (fixes.length) {
+      html += '<div class="fixes"><h4>Top prioritized fixes</h4><ol>';
+      fixes.forEach(function(f) {
+        html += '<li><div class="fix-text">' + esc(f.action) + '</div><div class="lift">+' + f.score_lift + '</div></li>';
+      });
+      html += '</ol></div>';
+    }
+    html += '<div class="upsell"><strong>Want the recommendation list as JSON your agent can execute?</strong> Pay <code>$0.10 USDC</code> for <code>agent-revenue-optimizer</code> on the same envelope, or chain with <code>multi-agent-workflow-designer</code> ($0.10) to generate the fix-DAG. Free repo audit always covers the 15-check scorecard — paid tools cover the execution plan.</div>';
+    html += '</div>';
+    result.innerHTML = html;
+  }
+
+  // ─── utility ────────────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function setSnippet(id, text) {
+    document.getElementById(id).textContent = text;
+  }
+})();
+</script>
+</body>
+</html>
