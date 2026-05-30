@@ -14,6 +14,7 @@
 
 import {
   buildPaymentRequirements,
+  buildPaymentRequired,
   verifyPayment,
   settlePayment,
   encodeSettleResponse,
@@ -51,7 +52,7 @@ export async function checkAccess(req, opts = {}) {
   if (!xPayment) {
     return {
       allowed: false,
-      envelope: { x402Version: 1, accepts: [requirements] },
+      envelope: buildPaymentRequired(req, safeOpts),
     };
   }
 
@@ -62,7 +63,7 @@ export async function checkAccess(req, opts = {}) {
     warn({ at: "gate.verify", err: err.message });
     return {
       allowed: false,
-      envelope: { x402Version: 1, error: "payment_invalid", accepts: [requirements] },
+      envelope: buildPaymentRequired(req, { ...safeOpts, error: "payment_invalid" }),
       errorCode: "payment_invalid",
     };
   }
@@ -71,7 +72,7 @@ export async function checkAccess(req, opts = {}) {
     warn({ at: "gate.verify", reason: verify.reason, extensionResponses: verify.extensionResponses });
     return {
       allowed: false,
-      envelope: { x402Version: 1, error: "payment_invalid", accepts: [requirements] },
+      envelope: buildPaymentRequired(req, { ...safeOpts, error: verify.reason || "payment_invalid" }),
       errorCode: "payment_invalid",
     };
   }
@@ -83,7 +84,7 @@ export async function checkAccess(req, opts = {}) {
     warn({ at: "gate.settle", err: err.message });
     return {
       allowed: false,
-      envelope: { x402Version: 1, error: "payment_failed", accepts: [requirements] },
+      envelope: buildPaymentRequired(req, { ...safeOpts, error: "payment_failed" }),
       errorCode: "payment_failed",
     };
   }
@@ -92,7 +93,7 @@ export async function checkAccess(req, opts = {}) {
     warn({ at: "gate.settle", reason: settle.reason, extensionResponses: settle.extensionResponses });
     return {
       allowed: false,
-      envelope: { x402Version: 1, error: "payment_failed", accepts: [requirements] },
+      envelope: buildPaymentRequired(req, { ...safeOpts, error: settle.reason || "payment_failed" }),
       errorCode: "payment_failed",
     };
   }

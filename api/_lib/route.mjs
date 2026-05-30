@@ -22,7 +22,7 @@ import { validateInput, validateOutput } from "./descriptor.mjs";
 import { log } from "./log.mjs";
 import { take as takeRateLimit, setHeaders as setRateLimitHeaders } from "./rate-limit.mjs";
 import { record as recordUsage } from "./usage.mjs";
-import { buildPaymentRequirements, encodePaymentRequiredHeader } from "./x402.mjs";
+import { buildPaymentRequired, encodePaymentRequiredHeader } from "./x402.mjs";
 
 const DEFAULT_METHODS = ["POST"];
 const MAX_INPUT_BYTES = 32 * 1024;
@@ -77,13 +77,12 @@ export function createAgenticRoute(spec, handler, opts = {}) {
     // Validators (Seller Tools, Bazaar crawlers) hit GET to inspect the
     // resource's payment shape without needing to authenticate.
     if (req.method === "GET" && !isFree && !allowedMethods.includes("GET")) {
-      const requirements = buildPaymentRequirements(req, {
+      const envelope = buildPaymentRequired(req, {
         priceUsd: String(spec.priceUsd),
         description: spec.description,
         maxTimeoutSeconds: spec.x402.maxTimeoutSeconds,
         spec,
       });
-      const envelope = { x402Version: 1, accepts: [requirements] };
       res.setHeader("PAYMENT-REQUIRED", encodePaymentRequiredHeader(envelope));
       res.setHeader("x-request-id", requestId);
       res.setHeader("cache-control", "no-store");

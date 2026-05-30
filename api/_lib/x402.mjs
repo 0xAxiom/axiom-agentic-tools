@@ -1,17 +1,23 @@
 /**
- * x402 v1 helpers + bazaar v2 extension wiring.
+ * x402 v2 helpers + bazaar extension wiring.
  *
  * - dollarsToAtomicUSDC: "$0.10" → "100000" (6 decimals, string)
- * - buildPaymentRequirements: returns the v1 paymentRequirements object the
- *   client must have used to build its signed authorization. Includes the
- *   bazaar v2 extension so CDP indexes us into agentic.market / x402 Bazaar.
+ * - buildPaymentRequirements: returns one v2 PaymentRequirements object — the
+ *   element that goes into accepts[]. Field names match the v2 spec
+ *   (`amount`, not `maxAmountRequired`).
+ * - buildPaymentRequired: returns the full v2 PaymentRequired envelope. v2
+ *   moved `resource` to a top-level object (url/description/mimeType),
+ *   `extensions.bazaar` to top level (not per-accept), and bumped
+ *   x402Version to 2. The base64-encoded form goes in the PAYMENT-REQUIRED
+ *   response header per specs/transports-v2/http.md.
  * - verifyPayment + settlePayment: thin facilitator client. Defaults to the
- *   CDP facilitator at api.cdp.coinbase.com — the indexer source for Bazaar.
+ *   CDP v2 facilitator at api.cdp.coinbase.com/platform/v2/x402 — the
+ *   indexer source for Bazaar.
  *
  * Zero deps beyond globalThis.fetch.
  *
- * Spec: https://github.com/coinbase/x402/blob/main/specs/x402-specification-v1.md
- * Bazaar ext: https://github.com/coinbase/x402/blob/main/specs/extensions
+ * Spec: https://github.com/coinbase/x402/blob/main/specs/x402-specification-v2.md
+ * Bazaar ext: https://github.com/coinbase/x402/blob/main/specs/extensions/bazaar.md
  */
 
 export const USDC_BASE_ADDR = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -76,73 +82,129 @@ function buildResourceUrl(req) {
   return `${proto}://${host}${req.url}`;
 }
 
-function buildBazaarExtension(spec, publicBaseUrl) {
-  const slug = spec?.slug;
-  const tools = slug && publicBaseUrl
-    ? `${publicBaseUrl}/.well-known/agentic/tools/${slug}.json`
-    : null;
+/**
+ * Bazaar extension block. Per specs/extensions/bazaar.md it lives at the
+ * TOP-LEVEL `extensions.bazaar` of the PaymentRequired envelope — NOT inside
+ * accepts[N].extensions. info.input.type is the required discriminator
+ * ("http" | "mcp"). info.output + routeTemplate + schema are optional but
+ * Bazaar indexers (CDP, agentic.market) score servers higher when present.
+ */
+function buildBazaarExtensionV2(spec, publicBaseUrl) {
+  if (!spec) return null;
+  const slug = spec.slug;
+  const inputSchema = spec.inputSchema || { type: "object" };
+  const outputSchema = spec.outputSchema || { type: "object" };
+  const exampleOutput = spec.examples?.[0]?.output ?? null;
+  const exampleInput = spec.examples?.[0]?.input ?? null;
+  const description = spec.description || spec.agentReadableSummary || "Axiom agentic tool";
+
   return {
-    bazaar: {
-      discoverable: true,
-      info: {
-        description: spec?.description || spec?.agentReadableSummary || "Axiom agentic tool endpoint",
-        input: tools
-          ? { $ref: `${tools}#/inputSchema` }
-          : (spec?.inputSchema || { type: "object" }),
-        output: {
-          example: spec?.examples?.[0]?.output || null,
-        },
+    discoverable: true,
+    info: {
+      description,
+      input: {
+        type: "http",
+        method: "POST",
+        contentType: "application/json",
+        bodySchema: inputSchema,
+        example: exampleInput,
       },
-      schema: BAZAAR_EXTENSION_SCHEMA_URL,
-      routeTemplate: "/api/agentic/tools/:slug",
+      output: {
+        type: "json",
+        schema: outputSchema,
+        example: exampleOutput,
+      },
     },
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      $id: BAZAAR_EXTENSION_SCHEMA_URL,
+      type: "object",
+      required: ["info"],
+      properties: {
+        discoverable: { type: "boolean" },
+        info: {
+          type: "object",
+          required: ["input"],
+          properties: {
+            description: { type: "string" },
+            input: { type: "object", required: ["type"] },
+            output: { type: "object" },
+          },
+        },
+        routeTemplate: { type: "string" },
+      },
+    },
+    routeTemplate: "/api/agentic/tools/:slug",
+    routePath: slug && publicBaseUrl
+      ? `${publicBaseUrl}/api/agentic/tools/${slug}`
+      : null,
+    manifest: publicBaseUrl
+      ? `${publicBaseUrl}/api/agentic/manifest`
+      : null,
   };
 }
 
 /**
- * Build the v1 paymentRequirements object.
+ * Build one v2 PaymentRequirements object — element of accepts[]. v2 field
+ * names: `amount` replaces v1 `maxAmountRequired`; `resource` / `description`
+ * / `mimeType` / `outputSchema` / `extensions` move to the top-level envelope.
  *
  * @param {object} req Vercel/Node request
  * @param {object} opts
  * @param {string} [opts.priceUsd]       dollar amount (e.g. "0.10")
- * @param {string} [opts.description]
- * @param {string} [opts.resource]       override full resource URL
- * @param {number} [opts.maxTimeoutSeconds] default 120
- * @param {object} [opts.spec]           full AgenticToolDescriptor — populates bazaar ext
- * @param {string} [opts.publicBaseUrl]  used for $ref in bazaar ext
+ * @param {number} [opts.maxTimeoutSeconds] default 60
  */
 export function buildPaymentRequirements(req, opts = {}) {
-  const resource = opts.resource ?? buildResourceUrl(req);
   const atomic = dollarsToAtomicUSDC(opts.priceUsd ?? "0.01");
-  const maxTimeoutSeconds = opts.maxTimeoutSeconds ?? 120;
-  const description = opts.description ?? opts.spec?.description ?? "Axiom agentic tool endpoint";
-  const publicBaseUrl = opts.publicBaseUrl || process.env.PUBLIC_BASE_URL || null;
+  const maxTimeoutSeconds = opts.maxTimeoutSeconds ?? 60;
 
-  const requirement = {
+  return {
     scheme: "exact",
     network: NETWORK,
-    maxAmountRequired: atomic,
+    amount: atomic,
     asset: USDC_BASE_ADDR,
     payTo: PAY_TO,
-    resource,
-    description,
-    mimeType: "application/json",
     maxTimeoutSeconds,
     extra: { name: "USD Coin", version: "2" },
   };
+}
+
+/**
+ * Build the full v2 PaymentRequired envelope. This is what ships to the
+ * client as the 402 response body AND as the base64-encoded value of the
+ * PAYMENT-REQUIRED response header.
+ *
+ * @param {object} req
+ * @param {object} opts (same as buildPaymentRequirements + spec/publicBaseUrl)
+ * @param {string} [opts.error] optional top-level error message (e.g. "payment_invalid")
+ */
+export function buildPaymentRequired(req, opts = {}) {
+  const requirement = buildPaymentRequirements(req, opts);
+  const resourceUrl = opts.resource ?? buildResourceUrl(req);
+  const description = opts.description ?? opts.spec?.description ?? "Axiom agentic tool endpoint";
+  const publicBaseUrl = opts.publicBaseUrl || process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org";
+
+  const envelope = {
+    x402Version: 2,
+    error: opts.error ?? "PAYMENT-SIGNATURE header is required",
+    resource: {
+      url: resourceUrl,
+      description,
+      mimeType: "application/json",
+    },
+    accepts: [requirement],
+    extensions: {},
+  };
 
   if (opts.spec) {
-    if (publicBaseUrl) {
-      requirement.outputSchema = {
-        $ref: `${publicBaseUrl}/.well-known/agentic/tools/${opts.spec.slug}.json#/outputSchema`,
-      };
-    } else if (opts.spec.outputSchema) {
-      requirement.outputSchema = opts.spec.outputSchema;
+    const bazaar = buildBazaarExtensionV2(opts.spec, publicBaseUrl.replace(/\/$/, ""));
+    if (bazaar) envelope.extensions.bazaar = bazaar;
+    if (opts.spec.outputSchema) {
+      envelope.outputSchema = opts.spec.outputSchema;
     }
-    requirement.extensions = buildBazaarExtension(opts.spec, publicBaseUrl);
   }
 
-  return requirement;
+  return envelope;
 }
 
 async function callFacilitator(path, body) {
@@ -245,6 +307,8 @@ export default {
   isCdpFacilitator,
   dollarsToAtomicUSDC,
   buildPaymentRequirements,
+  buildPaymentRequired,
+  encodePaymentRequiredHeader,
   verifyPayment,
   settlePayment,
   encodeSettleResponse,
