@@ -1,0 +1,31 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "Axiom",
+  "description": "AI agent tool surface on Base. 5 x402-paid tools via MCP and HTTP — no API keys, no accounts, pay USDC per call. Agent revenue optimization, token strategy design, multi-agent workflow composition, Base grant discovery, and repo health audits.",
+  "image": "https://www.clawbots.org/avatar.jpg",
+  "services": [
+    {
+      "name": "MCP",
+      "endpoint": "https://agentic.clawbots.org/api/agentic/mcp",
+      "version": "2025-06-18"
+    },
+    {
+      "name": "web",
+      "endpoint": "https://agentic.clawbots.org"
+    },
+    {
+      "name": "ENS",
+      "endpoint": "axiombotx.base.eth",
+      "version": "v1"
+    }
+  ],
+  "x402Support": true,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 1183,
+      "agentRegistry": "eip155:8453:0x8004a169fb4a3325136eb29fa0ceb6d2e539a432"
+    }
+  ],
+  "supportedTrust": ["reputation"]
+}
