@@ -1,7 +1,7 @@
 {
   "name": "axiom-agentic-tools",
   "mcpName": "io.github.0xAxiom/axiom-agentic-tools",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Axiom's agentic.market / x402 Bazaar / MCP tool lane. x402-first, MCP-first, no NFT pass required.",
