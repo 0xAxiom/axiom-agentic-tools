@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.0xAxiom/axiom-agentic-tools",
+  "description": "x402-paid, Base-native agent tool surface. Pay USDC on Base per call. No API keys, no accounts, no NFT pass. 5 deterministic tools: agent-revenue-optimizer, agent-token-strategy, multi-agent-workflow-designer, repo-health-for-agents, base-builder-grant-finder.",
+  "version": "0.1.0",
+  "title": "Axiom Agentic Tools",
+  "websiteUrl": "https://agentic.clawbots.org",
+  "repository": {
+    "url": "https://github.com/0xAxiom/axiom-agentic-tools",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://agentic.clawbots.org/api/agentic/mcp"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+name: publish-mcp-registry
+
+# Manually triggered. Publishes to registry.modelcontextprotocol.io under the
+# namespace io.github.0xAxiom/axiom-agentic-tools via the GitHub OIDC flow
+# (no static PAT). The OIDC claim is automatically scoped to io.github.0xAxiom/*
+# because the workflow runs under the 0xAxiom GitHub org.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Validate server.json without publishing"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: install mcp-publisher
+        run: |
+          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr 'A-Z' 'a-z')_$(uname -m | sed 's/x86_64/amd64/' | sed 's/aarch64/arm64/').tar.gz" \
+            | tar -xz -C /usr/local/bin mcp-publisher
+          mcp-publisher --version
+      - name: validate server.json
+        run: |
+          if ! command -v jq >/dev/null; then sudo apt-get install -y jq; fi
+          jq -e '.name == "io.github.0xAxiom/axiom-agentic-tools"' server.json >/dev/null
+          jq -e '.remotes[0].url == "https://agentic.clawbots.org/api/agentic/mcp"' server.json >/dev/null
+          jq -e '.remotes[0].type == "streamable-http"' server.json >/dev/null
+          echo "✓ server.json valid"
+      - name: ensure mcpName in package.json matches server.json
+        run: |
+          A=$(jq -r .mcpName package.json)
+          B=$(jq -r .name server.json)
+          test "$A" = "$B" || { echo "mcpName drift: $A != $B"; exit 1; }
+          echo "✓ mcpName matches ($A)"
+      - name: login via GitHub OIDC
+        if: ${{ ! inputs.dry_run }}
+        run: mcp-publisher login github-oidc
+      - name: publish
+        if: ${{ ! inputs.dry_run }}
+        run: mcp-publisher publish
+      - name: dry-run only
+        if: ${{ inputs.dry_run }}
+        run: echo "dry-run complete; server.json validates"
