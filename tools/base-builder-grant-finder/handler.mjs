@@ -293,4 +293,24 @@ export async function handler({ input }) {
   };
 }
 
+/**
+ * Preview tier: single soonest-deadline program. Drives FOMO.
+ */
+export async function previewHandler({ input, requestId, slug }) {
+  const full = await handler({ input, requestId, slug });
+  const first = Array.isArray(full.results) && full.results.length > 0 ? full.results[0] : null;
+  return {
+    total_open_programs: full.total_open_programs,
+    soonest_program: first
+      ? {
+          program_name: first.program_name,
+          deadline: first.deadline,
+          funding_range_usd: first.funding_range_usd,
+          days_until_deadline: first.days_until_deadline,
+        }
+      : null,
+    queried_at: full.queried_at,
+  };
+}
+
 export default handler;

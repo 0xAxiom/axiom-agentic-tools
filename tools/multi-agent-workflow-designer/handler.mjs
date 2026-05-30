@@ -544,4 +544,18 @@ export async function handler({ input }) {
   };
 }
 
+/**
+ * Preview tier: step count + total cost estimate only, no DAG.
+ * Lets buyer budget before paying.
+ */
+export async function previewHandler({ input, requestId, slug }) {
+  const full = await handler({ input, requestId, slug });
+  return {
+    step_count: Array.isArray(full.workflow) ? full.workflow.length : 0,
+    total_estimated_cost_usd: full.total_estimated_cost_usd,
+    total_estimated_latency_seconds: full.total_estimated_latency_seconds,
+    budget_status: full.budget_status,
+  };
+}
+
 export default handler;
