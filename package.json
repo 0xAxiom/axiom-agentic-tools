@@ -1,0 +1,20 @@
+{
+  "name": "axiom-agentic-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Axiom's agentic.market / x402 Bazaar / MCP tool lane. x402-first, MCP-first, no NFT pass required.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "prebuild": "node scripts/generate-manifest.mjs",
+    "build": "npm run prebuild",
+    "validate": "node scripts/validate.mjs",
+    "test": "node test/smoke.mjs",
+    "dev": "vercel dev"
+  },
+  "dependencies": {
+    "viem": "^2.21.0"
+  }
+}

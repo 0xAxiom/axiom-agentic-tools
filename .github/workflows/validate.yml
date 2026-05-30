@@ -1,0 +1,36 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  prebuild-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - name: prebuild (generates .well-known catalog)
+        run: npm run prebuild
+      - name: validate (descriptor + surface agreement)
+        run: npm run validate
+      - name: assert generated manifest is non-empty
+        run: |
+          test -s public/.well-known/agentic/manifest.json
+          node -e "const m = require('./public/.well-known/agentic/manifest.json'); if (!Array.isArray(m.tools) || m.tools.length === 0) { console.error('manifest.tools empty'); process.exit(1); }"
+      - name: upload generated catalog
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: well-known-agentic
+          path: public/.well-known/agentic/

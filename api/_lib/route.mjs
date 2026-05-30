@@ -1,0 +1,179 @@
+/**
+ * createAgenticRoute(spec, handler) — single wrapper around every tool endpoint.
+ *
+ * Pipeline:
+ *   1. CORS + OPTIONS short-circuit
+ *   2. Method allowlist (default: POST only)
+ *   3. Request ID
+ *   4. INPUT VALIDATION against spec.inputSchema   (400 BEFORE 402 — invariant)
+ *   5. Deprecation check                            (410 if removalAt past)
+ *   6. checkAccess (x402)                           (402 on failure)
+ *   7. handler({input, tier, requestId, slug, payment})
+ *   8. OUTPUT VALIDATION against spec.outputSchema  (500 if handler drifted)
+ *   9. JSON response + x-request-id + x-payment-response
+ *
+ * Tools never call res.json, never read auth headers, never set CORS.
+ */
+
+import crypto from "node:crypto";
+import { respondError } from "./errors.mjs";
+import { checkAccess } from "./gate.mjs";
+import { validateInput, validateOutput } from "./descriptor.mjs";
+import { log } from "./log.mjs";
+
+const DEFAULT_METHODS = ["POST"];
+const MAX_INPUT_BYTES = 32 * 1024;
+
+function getRequestId(req) {
+  return (
+    req?.headers?.["x-vercel-id"] ||
+    req?.headers?.["x-request-id"] ||
+    crypto.randomUUID()
+  );
+}
+
+function mergeInput(req) {
+  const query = req.query || {};
+  const body = (req.method === "POST" && req.body && typeof req.body === "object") ? req.body : {};
+  return { ...query, ...body };
+}
+
+function isRemoved(spec, now) {
+  if (!spec.deprecation?.removalAt) return false;
+  const t = Date.parse(spec.deprecation.removalAt);
+  return Number.isFinite(t) && t <= now;
+}
+
+export function createAgenticRoute(spec, handler, opts = {}) {
+  const allowedMethods = spec.allowedMethods || DEFAULT_METHODS;
+  const corsMethods = [...new Set([...allowedMethods, "OPTIONS"])].join(", ");
+
+  return async function route(req, res) {
+    const requestId = getRequestId(req);
+    const start = Date.now();
+    let tier = "unknown";
+    let status = 200;
+    let errorCode = null;
+
+    // CORS
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", corsMethods);
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-PAYMENT");
+    res.setHeader("Access-Control-Expose-Headers", "X-PAYMENT-RESPONSE, X-Request-Id");
+
+    if (req.method === "OPTIONS") {
+      return res.status(204).end();
+    }
+
+    if (!allowedMethods.includes(req.method)) {
+      res.setHeader("Allow", corsMethods);
+      log({ requestId, slug: spec.slug, version: spec.version, status: 405, code: "method_not_allowed", ms: Date.now() - start });
+      return respondError(res, req, "method_not_allowed", new Error(`method ${req.method}`), { slug: spec.slug });
+    }
+
+    // Deprecation
+    if (isRemoved(spec, Date.now())) {
+      log({ requestId, slug: spec.slug, version: spec.version, status: 410, code: "tool_disabled", ms: Date.now() - start });
+      return respondError(res, req, "tool_disabled", null, { slug: spec.slug });
+    }
+
+    // INPUT VALIDATION — must happen BEFORE checkAccess so we never 402 on a malformed request.
+    let input;
+    try {
+      input = mergeInput(req);
+    } catch (err) {
+      log({ requestId, slug: spec.slug, version: spec.version, status: 400, code: "bad_input", ms: Date.now() - start });
+      return respondError(res, req, "bad_input", err, { slug: spec.slug });
+    }
+
+    let inputBytes = 0;
+    try {
+      inputBytes = JSON.stringify(input).length;
+    } catch {
+      inputBytes = MAX_INPUT_BYTES + 1;
+    }
+    if (inputBytes > MAX_INPUT_BYTES) {
+      log({ requestId, slug: spec.slug, version: spec.version, status: 400, code: "bad_input", ms: Date.now() - start, inputBytes });
+      return respondError(res, req, "bad_input", new Error(`input exceeded ${MAX_INPUT_BYTES} bytes`), { slug: spec.slug, inputBytes });
+    }
+
+    const inputCheck = validateInput(spec.inputSchema, input);
+    if (!inputCheck.valid) {
+      log({ requestId, slug: spec.slug, version: spec.version, status: 400, code: "bad_input", ms: Date.now() - start, errors: inputCheck.errors.slice(0, 5) });
+      return respondError(res, req, "bad_input", new Error(inputCheck.errors.map(e => `${e.path}: ${e.msg}`).join("; ")), { slug: spec.slug, errors: inputCheck.errors });
+    }
+
+    // PAID GATE
+    let gate;
+    try {
+      gate = await checkAccess(req, {
+        priceUsd: String(spec.priceUsd),
+        resource: opts.resource,
+        description: spec.description,
+        maxTimeoutSeconds: spec.x402.maxTimeoutSeconds,
+        spec,
+      });
+    } catch (err) {
+      log({ requestId, slug: spec.slug, version: spec.version, status: 502, code: "upstream_unavailable", ms: Date.now() - start });
+      return respondError(res, req, "upstream_unavailable", err, { slug: spec.slug });
+    }
+
+    if (!gate.allowed) {
+      status = 402;
+      errorCode = gate.errorCode || "payment_required";
+      log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start });
+      res.setHeader("x-request-id", requestId);
+      res.setHeader("cache-control", "no-store");
+      res.status(402);
+      return res.json(gate.envelope);
+    }
+
+    tier = "payment";
+    const settleResponseHeader = gate.settleResponseHeader || null;
+
+    // HANDLER
+    let result;
+    try {
+      result = await handler({ input, tier, requestId, slug: spec.slug, payment: gate.payment });
+    } catch (err) {
+      status = err?.httpStatus || 500;
+      errorCode = err?.code || "tool_error";
+      log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start });
+      return respondError(res, req, errorCode, err, { slug: spec.slug, tier });
+    }
+
+    if (result === undefined || result === null) {
+      status = 500;
+      errorCode = "output_schema_violation";
+      log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start, reason: "handler returned no value" });
+      return respondError(res, req, "output_schema_violation", new Error("handler returned no value"), { slug: spec.slug, tier });
+    }
+
+    // OUTPUT VALIDATION
+    const outCheck = validateOutput(spec.outputSchema, result);
+    if (!outCheck.valid) {
+      status = 500;
+      errorCode = "output_schema_violation";
+      log({ requestId, slug: spec.slug, version: spec.version, status, code: errorCode, ms: Date.now() - start, errors: outCheck.errors.slice(0, 5) });
+      return respondError(res, req, "output_schema_violation", new Error(outCheck.errors.map(e => `${e.path}: ${e.msg}`).join("; ")), { slug: spec.slug, tier });
+    }
+
+    res.setHeader("x-request-id", requestId);
+    if (settleResponseHeader) res.setHeader("x-payment-response", settleResponseHeader);
+    res.setHeader("cache-control", "no-store");
+    log({
+      requestId,
+      slug: spec.slug,
+      version: spec.version,
+      tier,
+      status,
+      code: errorCode,
+      ms: Date.now() - start,
+      payer: gate.payment?.wallet || null,
+      tx: gate.payment?.transaction || null,
+    });
+    return res.status(200).json(result);
+  };
+}
+
+export default createAgenticRoute;

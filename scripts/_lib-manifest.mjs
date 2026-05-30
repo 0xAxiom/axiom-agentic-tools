@@ -1,0 +1,105 @@
+/**
+ * Pure manifest builder. Same logic for prebuild AND runtime fallback.
+ * Reads no FS, makes no network calls. Pass the specs in, get JSON out.
+ */
+
+import { AGENTIC_TOOL_DESCRIPTOR_VERSION } from "../api/_lib/descriptor.mjs";
+import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC } from "../api/_lib/x402.mjs";
+import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
+
+function baseUrl() {
+  return (process.env.PUBLIC_BASE_URL || "https://axiom-agentic.vercel.app").replace(/\/$/, "");
+}
+
+function payTo() {
+  return process.env.X402_PAY_TO || "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5";
+}
+
+function facilitator() {
+  return process.env.X402_FACILITATOR_URL || "https://api.cdp.coinbase.com/platform/v2/x402";
+}
+
+function toolEntry(spec, base) {
+  return {
+    slug: spec.slug,
+    name: spec.name,
+    version: spec.version,
+    category: spec.category,
+    description: spec.description,
+    agentReadableSummary: spec.agentReadableSummary,
+    tags: spec.tags || [],
+    priceUsd: spec.priceUsd,
+    x402: {
+      network: spec.x402.network,
+      asset: spec.x402.asset,
+      payTo: spec.x402.payTo,
+      maxAmountRequired: dollarsToAtomicUSDC(String(spec.priceUsd)),
+      maxTimeoutSeconds: spec.x402.maxTimeoutSeconds,
+    },
+    endpoint: `${base}/api/agentic/tools/${spec.slug}`,
+    mcpName: spec.slug,
+    manifestUrl: `${base}/.well-known/agentic/tools/${spec.slug}.json`,
+    inputSchema: spec.inputSchema,
+    outputSchema: spec.outputSchema,
+    examples: spec.examples,
+    latencySlaMs: spec.latencySlaMs,
+    freshness: spec.freshness,
+    trustSignals: spec.trustSignals,
+    marketplace: {
+      bazaar: { discoverable: !!spec.marketplace?.bazaar?.discoverable },
+      agenticMarket: spec.marketplace?.agenticMarket || { eligible: true },
+      mcpRegistry: spec.marketplace?.mcpRegistry || { name: `io.github.0xAxiom/${MCP_SERVER_NAME}` },
+      smithery: spec.marketplace?.smithery || { qualifiedName: `0xAxiom/${MCP_SERVER_NAME}` },
+      x402Index: spec.marketplace?.x402Index || { autoCrawl: true },
+    },
+    deprecation: spec.deprecation || null,
+    owner: spec.owner,
+    supportUrl: spec.supportUrl,
+  };
+}
+
+/**
+ * @param {Array} specs validated AgenticToolDescriptor[]
+ * @param {object} opts { generatedAt?, fallback? }
+ */
+export function buildManifest(specs, opts = {}) {
+  const base = baseUrl();
+  return {
+    schemaVersion: AGENTIC_TOOL_DESCRIPTOR_VERSION,
+    generatedAt: opts.generatedAt || new Date().toISOString(),
+    fallback: !!opts.fallback,
+    baseUrl: base,
+    server: {
+      name: MCP_SERVER_NAME,
+      version: MCP_SERVER_VERSION,
+      transport: "streamable-http",
+      mcpProtocolVersion: MCP_PROTOCOL_VERSION,
+      mcpEndpoint: `${base}/api/agentic/mcp`,
+      manifestEndpoint: `${base}/api/agentic/manifest`,
+      openapiEndpoint: `${base}/api/agentic/openapi.json`,
+      healthEndpoint: `${base}/api/agentic/health`,
+    },
+    facilitator: {
+      url: facilitator(),
+      network: DEFAULT_NETWORK,
+      asset: USDC_BASE_ADDR,
+      payTo: payTo(),
+    },
+    discovery: {
+      agenticMarket: { eligible: true, surface: "https://agentic.market" },
+      x402Bazaar: { eligible: true, indexer: "CDP facilitator at api.cdp.coinbase.com" },
+      x402Index: { eligible: true, verifyPath: "/.well-known/402index-verify.txt" },
+      mcpRegistry: { eligible: true, namespace: `io.github.0xAxiom/${MCP_SERVER_NAME}` },
+      smithery: { eligible: true, qualifiedName: `0xAxiom/${MCP_SERVER_NAME}` },
+    },
+    count: specs.length,
+    tools: specs.map(s => toolEntry(s, base)),
+  };
+}
+
+export function buildSingleToolManifest(spec) {
+  const base = baseUrl();
+  return toolEntry(spec, base);
+}
+
+export default { buildManifest, buildSingleToolManifest };

@@ -1,0 +1,197 @@
+/**
+ * MCP JSON-RPC dispatcher for /api/agentic/mcp.
+ *
+ * Protocol version target: 2025-11-25 (current stable). Discovery research
+ * flagged the parent website's 2025-06-18 as out of date.
+ *
+ * tools/call dispatches IN-PROCESS via registry.invoke — NOT a fresh HTTP
+ * round-trip to /api/agentic/tools/:slug. This means:
+ *   - The x402 paywall runs exactly once per call (route.mjs enforces it).
+ *   - If the caller didn't ship x-payment, registry.invoke returns 402 and
+ *     we surface { error: 'payment_required', x402: { ...envelope } } so the
+ *     MCP client can sign EIP-3009 and retry.
+ *   - We never become a paying client of our own server in MVP. Phase 2
+ *     can add a feature-flagged "agent pays" mode.
+ */
+
+import { list, invoke } from "./registry.mjs";
+import { log } from "./log.mjs";
+
+export const MCP_PROTOCOL_VERSION = "2025-11-25";
+export const MCP_SERVER_NAME = "axiom-agentic-tools";
+export const MCP_SERVER_VERSION = "0.1.0";
+
+function jsonrpcOk(id, result) {
+  return { jsonrpc: "2.0", id, result };
+}
+function jsonrpcError(id, code, message, data) {
+  const err = { code, message };
+  if (data !== undefined) err.data = data;
+  return { jsonrpc: "2.0", id, error: err };
+}
+
+function specToMcpTool(spec) {
+  return {
+    name: spec.slug,
+    description: spec.agentReadableSummary || spec.description,
+    inputSchema: spec.inputSchema || { type: "object", properties: {} },
+    _meta: {
+      priceUsd: spec.priceUsd,
+      category: spec.category,
+      tags: spec.tags || [],
+      version: spec.version,
+      x402: {
+        network: spec.x402.network,
+        asset: spec.x402.asset,
+        payTo: spec.x402.payTo,
+      },
+      latencySlaMs: spec.latencySlaMs,
+      freshness: spec.freshness,
+    },
+  };
+}
+
+async function handleToolsCall(id, params, req) {
+  const name = params?.name;
+  const args = params?.arguments || {};
+  if (!name || typeof name !== "string") {
+    return jsonrpcError(id, -32602, "Missing tool name");
+  }
+
+  // Forward x-payment + auth headers from the MCP transport.
+  // Node/Vercel lowercases header keys, but iterate case-insensitively for safety.
+  const headers = {};
+  const wanted = new Set(["x-payment", "authorization", "x-request-id"]);
+  for (const k of Object.keys(req?.headers || {})) {
+    if (wanted.has(k.toLowerCase())) headers[k.toLowerCase()] = req.headers[k];
+  }
+
+  const result = await invoke(name, args, headers);
+
+  if (result.status === 200) {
+    return jsonrpcOk(id, {
+      content: [{ type: "text", text: JSON.stringify(result.body, null, 2) }],
+      structuredContent: result.body,
+      isError: false,
+    });
+  }
+
+  if (result.status === 402) {
+    return jsonrpcOk(id, {
+      isError: true,
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({
+            error: "payment_required",
+            status: 402,
+            x402: result.body,
+            hint: "Sign an EIP-3009 transferWithAuthorization against the accepts[0] requirement and retry tools/call with the resulting X-PAYMENT header on the HTTP transport.",
+          }, null, 2),
+        },
+      ],
+    });
+  }
+
+  if (result.status === 404) {
+    return jsonrpcError(id, -32601, `Unknown tool: ${name}`);
+  }
+
+  // 400 / 5xx
+  return jsonrpcOk(id, {
+    isError: true,
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({ error: result.body?.code || "tool_error", status: result.status, body: result.body }, null, 2),
+      },
+    ],
+  });
+}
+
+/**
+ * Streamable-HTTP-transport friendly handler. Caller wires req/res from
+ * the Vercel function entrypoint. Supports GET (server info) + POST (RPC).
+ */
+export async function handleMcp(req, res) {
+  // CORS
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-PAYMENT");
+
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
+
+  // GET → introspect.
+  if (req.method === "GET" || req.method === "HEAD") {
+    const tools = await list();
+    return res.status(200).json({
+      jsonrpc: "2.0",
+      result: {
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
+        capabilities: { tools: { listChanged: false } },
+        toolCount: tools.length,
+        transport: "streamable-http",
+        hint: "POST JSON-RPC. Methods: initialize, tools/list, tools/call",
+      },
+    });
+  }
+
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "GET, HEAD, POST, OPTIONS");
+    return res.status(405).json({ error: "method_not_allowed" });
+  }
+
+  const body = req.body;
+  if (!body || body.jsonrpc !== "2.0" || !body.method) {
+    return res.status(400).json(jsonrpcError(null, -32600, "Invalid JSON-RPC request"));
+  }
+
+  const { id, method, params } = body;
+  const start = Date.now();
+
+  try {
+    switch (method) {
+      case "initialize": {
+        const out = jsonrpcOk(id, {
+          protocolVersion: MCP_PROTOCOL_VERSION,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: MCP_SERVER_NAME, version: MCP_SERVER_VERSION },
+        });
+        log({ at: "mcp", method, id, ms: Date.now() - start });
+        return res.status(200).json(out);
+      }
+      case "notifications/initialized": {
+        log({ at: "mcp", method, id, ms: Date.now() - start });
+        return res.status(200).json(jsonrpcOk(id, {}));
+      }
+      case "tools/list": {
+        const tools = await list();
+        log({ at: "mcp", method, id, count: tools.length, ms: Date.now() - start });
+        return res.status(200).json(jsonrpcOk(id, { tools: tools.map(specToMcpTool) }));
+      }
+      case "tools/call": {
+        const out = await handleToolsCall(id, params, req);
+        log({ at: "mcp", method, id, slug: params?.name, ms: Date.now() - start });
+        return res.status(200).json(out);
+      }
+      case "resources/list": {
+        return res.status(200).json(jsonrpcOk(id, { resources: [] }));
+      }
+      case "prompts/list": {
+        return res.status(200).json(jsonrpcOk(id, { prompts: [] }));
+      }
+      default: {
+        log({ at: "mcp", method, id, status: "unknown_method", ms: Date.now() - start });
+        return res.status(200).json(jsonrpcError(id, -32601, `Method not found: ${method}`));
+      }
+    }
+  } catch (err) {
+    log({ at: "mcp", method, id, err: err.message, ms: Date.now() - start });
+    return res.status(200).json(jsonrpcError(id, -32603, "Internal error"));
+  }
+}
+
+export default { handleMcp, MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION };

@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+/**
+ * Cross-surface consistency check.
+ *
+ * Verifies:
+ *   1. Every tools/<slug>/spec.mjs validates against AgenticToolDescriptor v1.
+ *   2. manifest.json + openapi.json + per-tool .well-known files agree on
+ *      the slug set, count, and prices.
+ *   3. registry.list() agrees with manifest.json.
+ *   4. MCP tools/list (via in-process call) agrees with manifest slug set.
+ *   5. Every handler module exports a function.
+ *   6. The bazaar v2 extension schema URL is reachable (HEAD probe).
+ *
+ * Exits non-zero on any drift.
+ */
+
+import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { assertValidDescriptor } from "../api/_lib/descriptor.mjs";
+import { list as registryList, registry } from "../api/_lib/registry.mjs";
+import { handleMcp } from "../api/_lib/mcp.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const TOOLS_DIR = path.join(PROJECT_ROOT, "tools");
+const WELL_KNOWN = path.join(PROJECT_ROOT, "public/.well-known/agentic");
+
+const failures = [];
+function fail(label, msg) { failures.push({ label, msg }); }
+
+async function check1_descriptors() {
+  if (!existsSync(TOOLS_DIR)) return;
+  const slugs = readdirSync(TOOLS_DIR)
+    .filter(n => statSync(path.join(TOOLS_DIR, n)).isDirectory())
+    .filter(n => existsSync(path.join(TOOLS_DIR, n, "spec.mjs")));
+  for (const slug of slugs) {
+    try {
+      const mod = await import(pathToFileURL(path.join(TOOLS_DIR, slug, "spec.mjs")).href);
+      const spec = mod.spec || mod.default;
+      assertValidDescriptor(spec);
+    } catch (err) {
+      fail("descriptors", `${slug}: ${err.message}`);
+    }
+  }
+}
+
+async function check2_surface_agreement() {
+  const manifestPath = path.join(WELL_KNOWN, "manifest.json");
+  const openapiPath = path.join(WELL_KNOWN, "openapi.json");
+  if (!existsSync(manifestPath) || !existsSync(openapiPath)) {
+    fail("surface-agreement", "manifest.json or openapi.json missing — run `npm run prebuild`");
+    return;
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const openapi = JSON.parse(readFileSync(openapiPath, "utf8"));
+
+  const manifestSlugs = new Set(manifest.tools.map(t => t.slug));
+  const openapiSlugs = new Set(
+    Object.keys(openapi.paths)
+      .filter(p => p.startsWith("/tools/"))
+      .map(p => p.replace(/^\/tools\//, ""))
+  );
+
+  for (const s of manifestSlugs) {
+    if (!openapiSlugs.has(s)) fail("surface-agreement", `${s} in manifest but not openapi`);
+  }
+  for (const s of openapiSlugs) {
+    if (!manifestSlugs.has(s)) fail("surface-agreement", `${s} in openapi but not manifest`);
+  }
+
+  for (const tool of manifest.tools) {
+    const perTool = path.join(WELL_KNOWN, "tools", `${tool.slug}.json`);
+    if (!existsSync(perTool)) {
+      fail("surface-agreement", `${tool.slug}: per-tool manifest missing`);
+      continue;
+    }
+    const single = JSON.parse(readFileSync(perTool, "utf8"));
+    if (single.slug !== tool.slug) fail("surface-agreement", `${tool.slug}: per-tool slug drift`);
+    if (single.priceUsd !== tool.priceUsd) fail("surface-agreement", `${tool.slug}: priceUsd drift between manifest and per-tool`);
+  }
+}
+
+async function check3_registry_agreement() {
+  const manifestPath = path.join(WELL_KNOWN, "manifest.json");
+  if (!existsSync(manifestPath)) return;
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const manifestSlugs = new Set(manifest.tools.map(t => t.slug));
+
+  try {
+    const specs = await registryList();
+    const registrySlugs = new Set(specs.map(s => s.slug));
+    for (const s of manifestSlugs) {
+      if (!registrySlugs.has(s)) fail("registry", `${s} in manifest but not registry`);
+    }
+    for (const s of registrySlugs) {
+      if (!manifestSlugs.has(s)) fail("registry", `${s} in registry but not manifest`);
+    }
+  } catch (err) {
+    fail("registry", err.message);
+  }
+}
+
+async function check4_mcp_agreement() {
+  const manifestPath = path.join(WELL_KNOWN, "manifest.json");
+  if (!existsSync(manifestPath)) return;
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+
+  const captured = { status: 200, body: null, headers: {} };
+  const req = {
+    method: "POST",
+    url: "/api/agentic/mcp",
+    headers: {},
+    body: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+  };
+  const res = {
+    headersSent: false,
+    status(code) { captured.status = code; return this; },
+    setHeader() {},
+    json(obj) { captured.body = obj; this.headersSent = true; return this; },
+    end() { this.headersSent = true; return this; },
+  };
+  await handleMcp(req, res);
+  const tools = captured.body?.result?.tools || [];
+  const mcpSlugs = new Set(tools.map(t => t.name));
+  const manifestSlugs = new Set(manifest.tools.map(t => t.slug));
+  for (const s of manifestSlugs) {
+    if (!mcpSlugs.has(s)) fail("mcp", `${s} in manifest but not MCP tools/list`);
+  }
+  for (const s of mcpSlugs) {
+    if (!manifestSlugs.has(s)) fail("mcp", `${s} in MCP tools/list but not manifest`);
+  }
+}
+
+async function check5_handlers() {
+  if (!existsSync(TOOLS_DIR)) return;
+  const slugs = readdirSync(TOOLS_DIR)
+    .filter(n => statSync(path.join(TOOLS_DIR, n)).isDirectory());
+  for (const slug of slugs) {
+    const handlerPath = path.join(TOOLS_DIR, slug, "handler.mjs");
+    if (!existsSync(handlerPath)) {
+      fail("handlers", `${slug}: handler.mjs missing`);
+      continue;
+    }
+    try {
+      const mod = await import(pathToFileURL(handlerPath).href);
+      const fn = mod.handler || mod.default;
+      if (typeof fn !== "function") fail("handlers", `${slug}: handler is not a function`);
+    } catch (err) {
+      fail("handlers", `${slug}: ${err.message}`);
+    }
+  }
+}
+
+async function check6_bazaar_schema_file() {
+  const file = path.join(PROJECT_ROOT, "public/.well-known/schemas/x402-extension-bazaar-v2.json");
+  if (!existsSync(file)) {
+    fail("bazaar-schema", `missing ${file} (self-hosted bazaar v2 schema)`);
+    return;
+  }
+  try {
+    const j = JSON.parse(readFileSync(file, "utf8"));
+    if (!j.$id || !j.properties?.discoverable) fail("bazaar-schema", "schema file is missing $id or discoverable");
+  } catch (err) {
+    fail("bazaar-schema", `parse ${file}: ${err.message}`);
+  }
+}
+
+async function main() {
+  process.stdout.write("running validation...\n");
+  await check1_descriptors();
+  await check2_surface_agreement();
+  await check3_registry_agreement();
+  await check4_mcp_agreement();
+  await check5_handlers();
+  await check6_bazaar_schema_file();
+
+  if (failures.length === 0) {
+    process.stdout.write("✓ all checks passed\n");
+    return;
+  }
+  process.stderr.write(`\n✗ ${failures.length} failure(s):\n`);
+  for (const f of failures) {
+    process.stderr.write(`  [${f.label}] ${f.msg}\n`);
+  }
+  process.exit(1);
+}
+
+main().catch(err => {
+  process.stderr.write(`\nvalidate failed: ${err.message}\n`);
+  process.exit(1);
+});

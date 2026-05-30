@@ -1,0 +1,15 @@
+PLACEHOLDER
+
+Replace this file with the SHA-256 hash returned by 402index.io
+when you submit the domain for verification.
+
+Process:
+  1. POST {"domain":"axiom-agentic.vercel.app"} to 402index.io's claim endpoint
+  2. Receive { token, verification_hash }
+  3. Overwrite this file's content with verification_hash (only the hash,
+     no whitespace, no newlines beyond a single trailing one)
+  4. Commit + redeploy so this path is served as a static <1KB file
+  5. Trigger verification at 402index.io
+  6. Once verified, use { domain, token } to edit listings via their API
+
+Spec reference: 402index.io/verify

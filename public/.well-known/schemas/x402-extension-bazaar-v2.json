@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://axiom-agentic.vercel.app/.well-known/schemas/x402-extension-bazaar-v2.json",
+  "title": "x402 Bazaar Extension v2",
+  "description": "Self-hosted copy of the x402 v2 bazaar extension shape that Axiom emits on every paid 402 envelope. Mirrors the public x402 v2 bazaar extension spec; we host it ourselves so the discovery surface does not depend on an external URL that can move.",
+  "type": "object",
+  "required": ["discoverable", "info", "schema"],
+  "properties": {
+    "discoverable": {
+      "type": "boolean",
+      "description": "Whether the resource opts into Coinbase Bazaar / agentic.market indexing."
+    },
+    "info": {
+      "type": "object",
+      "required": ["description", "input", "output"],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 1024,
+          "description": "Natural-language summary; Bazaar ranks this above the bare resource name."
+        },
+        "input": {
+          "type": "object",
+          "description": "JSON Schema or $ref describing the request body."
+        },
+        "output": {
+          "type": "object",
+          "required": ["example"],
+          "properties": {
+            "example": {
+              "description": "Concrete example matching the resource's response. Bazaar quality ranking weights this."
+            },
+            "schema": {
+              "type": "object",
+              "description": "Optional JSON Schema for the response."
+            }
+          }
+        }
+      }
+    },
+    "schema": {
+      "type": "string",
+      "format": "uri",
+      "description": "Self-reference: the URL of this schema document."
+    },
+    "routeTemplate": {
+      "type": "string",
+      "description": "Route template with :param placeholders so parameterized routes collapse to one catalog entry (e.g. /api/agentic/tools/:slug)."
+    },
+    "category": {
+      "type": "string",
+      "description": "Optional marketplace category tag.",
+      "enum": [
+        "inference",
+        "data",
+        "media",
+        "search",
+        "social",
+        "infrastructure",
+        "trading",
+        "agent-business-intelligence",
+        "agent-tokenomics",
+        "agent-orchestration",
+        "agent-builder-tooling",
+        "agent-funding-discovery"
+      ]
+    },
+    "facilitator": {
+      "type": "string",
+      "format": "uri",
+      "description": "Optional advisory: which facilitator URL this resource expects clients to settle through. Axiom-internal extension; not in the upstream spec."
+    }
+  },
+  "additionalProperties": true
+}
