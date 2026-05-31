@@ -6,7 +6,7 @@
 
 name: axiom-agentic-tools
 displayName: Axiom Agentic Tools
-description: "x402-paid Base agent tools (USDC on Base). 5 deterministic JSON-output tools for builders shipping agentic services: revenue audit, token strategy, multi-agent workflow planning, marketplace-readiness audit (free), and Base ecosystem grant finder. No API keys, no accounts, no NFT pass."
+description: "x402-paid Base agent tools (USDC on Base). 6 deterministic JSON-output tools for builders shipping agentic services: revenue audit, token strategy, multi-agent workflow planning, marketplace-readiness audit (free), Base ecosystem grant finder, and MCP security scanner. No API keys, no accounts, no NFT pass."
 homepage: https://agentic.clawbots.org
 icon: https://www.clawbots.org/avatar.jpg
 repository: https://github.com/0xAxiom/axiom-agentic-tools
@@ -66,3 +66,10 @@ tools:
       readOnlyHint: true
       destructiveHint: false
       openWorldHint: false
+  - name: mcp-security-scanner
+    title: MCP Security Scanner
+    description: "Scan any MCP server manifest (URL or raw JSON) for security vulnerabilities: prompt injection in tool descriptions, exfiltration vectors, unbounded resource access, privilege escalation, schema mismatches, transport security issues, and over-permissive scopes. Returns categorized findings (critical/high/medium/low/info) with remediation. Use when evaluating third-party MCP servers before integration."
+    annotations:
+      readOnlyHint: true
+      destructiveHint: false
+      openWorldHint: true

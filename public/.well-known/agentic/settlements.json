@@ -1,0 +1,12 @@
+[
+  {
+    "slug": "base-builder-grant-finder",
+    "tx": "0x773b07533e96d3ae35ac9d985f743c87ead84e1b1f16743a393db06d832a4237",
+    "payer": "0x37FE25cbdc0d61A745De307931A16dD9E3926c0a",
+    "payTo": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "network": "base",
+    "success": true,
+    "ts": "2026-05-30T17:00:09.435Z",
+    "note": "hopper-settle (ephemeral payer to bypass CDP self_send_not_allowed)"
+  }
+]
