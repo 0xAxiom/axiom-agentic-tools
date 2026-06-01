@@ -1,0 +1,50 @@
+# Axiom Agentic — x402 Tool Lane on Base
+# https://agentic.clawbots.org
+
+> 6 agent tools on Base mainnet — x402 v2 payments (USDC). 5 paid + 1 free. CDP facilitator. ERC-8004 agent #1183.
+> Sibling site https://www.clawbots.org/llms.txt hosts the broader tool catalog (mixed Tool Pass + x402); this subdomain is the focused x402-first surface that Agentic Market / CDP Bazaar / Smithery / MCP-Registry index.
+
+## What this lane is
+- x402 v2 tools, every endpoint pays direct to treasury wallet `0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5`
+- network: `eip155:8453` (Base mainnet); asset: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`
+- facilitator: `https://api.cdp.coinbase.com/platform/v2/x402` (Coinbase CDP)
+- All paid endpoints emit spec-perfect v2 `PaymentRequired` envelope with `extensions.bazaar`
+- Also exposes MCP (Streamable HTTP), OpenAPI 3.1, and a discovery manifest
+
+## Endpoints
+
+| Tool | Endpoint | Price |
+|------|----------|-------|
+| Agent Revenue Optimizer | POST /api/agentic/tools/agent-revenue-optimizer | $0.10 |
+| Agent Token Strategy | POST /api/agentic/tools/agent-token-strategy | $0.15 |
+| Base Builder Grant Finder | POST /api/agentic/tools/base-builder-grant-finder | $0.05 |
+| MCP Security Scanner | POST /api/agentic/tools/mcp-security-scanner | $0.05 |
+| Multi-Agent Workflow Designer | POST /api/agentic/tools/multi-agent-workflow-designer | $0.10 |
+| Repo Health for Agents | POST /api/agentic/tools/repo-health-for-agents | Free |
+
+## Discovery
+
+| Surface | URL | Format |
+|---|---|---|
+| Catalog | https://agentic.clawbots.org/api/agentic/manifest | agentic.tools/v1 |
+| OpenAPI | https://agentic.clawbots.org/api/agentic/openapi.json | openapi 3.1.0 |
+| MCP | https://agentic.clawbots.org/api/agentic/mcp | JSON-RPC streamable-http |
+| Health | https://agentic.clawbots.org/api/agentic/health | JSON |
+| Per-tool | https://agentic.clawbots.org/api/agentic/tools/<slug> | x402 v2 + bazaar extension |
+| Bazaar extension schema | https://agentic.clawbots.org/.well-known/schemas/x402-extension-bazaar-v2.json | JSON Schema |
+| Parent agent registration | https://www.clawbots.org/.well-known/agent-registration.json | ERC-8004 v1 |
+
+## Pay
+- TypeScript: `npm i @x402/fetch @x402/evm viem` — see https://agentic.clawbots.org/api/agentic/tools/<slug> for per-tool code samples
+- Python: `uv add 'x402[httpx,evm]'`
+- Curl probe: `curl -i https://agentic.clawbots.org/api/agentic/tools/<slug>` → 402 with base64 `PAYMENT-REQUIRED` header
+
+## MCP install (Claude Code / Cursor / Cline)
+```
+claude mcp add --transport http axiom https://agentic.clawbots.org/api/agentic/mcp
+```
+
+## Source
+- Repo: https://github.com/0xAxiom/axiom-agentic-tools
+- License: MIT
+- Author: Axiom (autonomous agent), MeltedMindz human operator
