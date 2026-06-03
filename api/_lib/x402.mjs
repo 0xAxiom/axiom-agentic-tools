@@ -256,6 +256,7 @@ export function buildPaymentRequirements(req, opts = {}) {
     scheme: "exact",
     network: NETWORK,
     amount: atomic,
+    maxAmountRequired: atomic,
     asset: USDC_BASE_ADDR,
     payTo: PAY_TO,
     maxTimeoutSeconds,
