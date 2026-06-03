@@ -402,7 +402,8 @@ export async function verifyPayment(paymentRequirements, paymentPayloadB64) {
   }
   try {
     const facilitator = await getFacilitator();
-    const r = await facilitator.verify(paymentPayload, paymentRequirements);
+    const { maxAmountRequired, ...cleanReqs } = paymentRequirements;
+    const r = await facilitator.verify(paymentPayload, cleanReqs);
     return {
       isValid: r.isValid === true,
       payer: r.payer || null,
@@ -425,7 +426,8 @@ export async function settlePayment(paymentRequirements, paymentPayloadB64) {
   }
   try {
     const facilitator = await getFacilitator();
-    const r = await facilitator.settle(paymentPayload, paymentRequirements);
+    const { maxAmountRequired: _m, ...cleanReqs } = paymentRequirements;
+    const r = await facilitator.settle(paymentPayload, cleanReqs);
     return {
       success: r.success === true,
       transaction: r.transaction || null,
