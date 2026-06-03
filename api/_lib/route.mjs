@@ -22,6 +22,7 @@ import { validateInput, validateOutput } from "./descriptor.mjs";
 import { log } from "./log.mjs";
 import { take as takeRateLimit, setHeaders as setRateLimitHeaders } from "./rate-limit.mjs";
 import { record as recordUsage } from "./usage.mjs";
+import { reportInvocation } from "./opensea-reporter.mjs";
 import { buildPaymentRequired, encodePaymentRequiredHeader } from "./x402.mjs";
 
 const DEFAULT_METHODS = ["POST"];
@@ -269,7 +270,15 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       payer: gate?.payment?.wallet || null,
       tx: gate?.payment?.transaction || null,
     });
-    recordUsage({ slug: spec.slug, tier, status, ms: elapsed, caller: gate?.payment?.wallet || null });
+    const caller = gate?.payment?.wallet || null;
+    recordUsage({ slug: spec.slug, tier, status, ms: elapsed, caller });
+    reportInvocation({
+      slug: spec.slug,
+      caller,
+      paid: tier === "payment",
+      settlementTxHash: gate?.payment?.transaction || null,
+      latencyMs: elapsed,
+    }).catch(() => {});
     return res.status(200).json(result);
   };
 }
