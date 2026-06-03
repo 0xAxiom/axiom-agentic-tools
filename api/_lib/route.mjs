@@ -269,7 +269,7 @@ export function createAgenticRoute(spec, handler, opts = {}) {
       payer: gate?.payment?.wallet || null,
       tx: gate?.payment?.transaction || null,
     });
-    recordUsage({ slug: spec.slug, tier, status, ms: elapsed });
+    recordUsage({ slug: spec.slug, tier, status, ms: elapsed, caller: gate?.payment?.wallet || null });
     return res.status(200).json(result);
   };
 }

@@ -25,6 +25,8 @@ const totals = {
 const perTool = new Map(); // slug → counters + small latency window
 
 const LATENCY_WINDOW = 50;
+const CALLER_WINDOW = 100;
+const callerLog = []; // recent caller addresses (ring buffer)
 
 function getOrInit(slug) {
   let e = perTool.get(slug);
@@ -41,6 +43,7 @@ function getOrInit(slug) {
       s429: 0,
       s500: 0,
       latency_ms: [],
+      callers: new Map(), // address → call count
       first_seen: new Date().toISOString(),
       last_seen: null,
     };
@@ -59,7 +62,7 @@ function bucketStatus(status) {
 /**
  * Record one tool call. Cheap (no IO). Safe to call from the hot path.
  */
-export function record({ slug, tier, status, ms }) {
+export function record({ slug, tier, status, ms, caller }) {
   totals.all += 1;
   const sb = bucketStatus(status);
   if (sb) totals[sb] += 1;
@@ -84,6 +87,13 @@ export function record({ slug, tier, status, ms }) {
     e.latency_ms.push(ms);
     if (e.latency_ms.length > LATENCY_WINDOW) e.latency_ms.shift();
   }
+
+  if (caller && typeof caller === "string" && caller.startsWith("0x")) {
+    const addr = caller.toLowerCase();
+    e.callers.set(addr, (e.callers.get(addr) || 0) + 1);
+    callerLog.push({ slug, caller: addr, tier, ts: new Date().toISOString() });
+    if (callerLog.length > CALLER_WINDOW) callerLog.shift();
+  }
 }
 
 function percentile(arr, p) {
@@ -107,6 +117,11 @@ export function snapshot() {
         p95: percentile(e.latency_ms, 0.95),
         samples: e.latency_ms.length,
       },
+      unique_callers: e.callers.size,
+      top_callers: [...e.callers.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([addr, count]) => ({ address: addr, calls: count })),
       first_seen: e.first_seen,
       last_seen: e.last_seen,
     };
@@ -116,6 +131,7 @@ export function snapshot() {
     snapshot_at: new Date().toISOString(),
     totals,
     per_tool: per,
+    recent_callers: callerLog.slice(-20),
     note: "Counters reset on cold start. Move to KV for durable cross-instance stats.",
   };
 }
