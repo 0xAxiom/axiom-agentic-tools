@@ -2,7 +2,7 @@ export const spec = {
   slug: "repo-health-for-agents",
   name: "Repo Health Auditor",
   version: "2.0.0",
-  category: "developer-tooling",
+  category: "agent-builder-tooling",
   description:
     "Comprehensive GitHub repository health audit. Scores repos 0-100 across 8 categories: activity, community, maintenance, contributors, security (via OpenSSF Scorecard), CI/CD, documentation, and popularity. Returns letter grade, per-category scores, 20+ individual checks with evidence, and prioritized recommendations sorted by impact. All checks run via GitHub API — no clone required. Free: 50 calls/IP/day.",
   agentReadableSummary:
@@ -134,6 +134,34 @@ export const spec = {
     wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
   },
   supportUrl: "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  examples: [
+    {
+      input: { repo: "vercel/next.js" },
+      output: {
+        repo: "vercel/next.js",
+        default_branch: "canary",
+        overall_score: 70,
+        grade: "B+",
+        category_scores: {
+          activity: 13, community: 14, maintenance: 11, contributors: 1,
+          security: 6, ci_cd: 10, documentation: 10, popularity: 5,
+        },
+        checks: [
+          { id: "last-commit-recency", category: "activity", passed: true, score: 8, max_score: 8, evidence: "Last push 0d ago" },
+        ],
+        recommendations: [
+          { check_id: "ossf-scorecard", category: "security", potential_lift: 10, action: "Improve OpenSSF Scorecard", current: "OpenSSF Scorecard: 4.2/10" },
+        ],
+        metadata: {
+          stars: 131000, forks: 27900, open_issues: 4004, language: "JavaScript",
+          created: "2016-10-05T23:32:51Z", last_push: "2026-06-03T02:43:09Z",
+          age_days: 3528, license: "MIT", archived: false, contributors: 30, bus_factor: 3,
+        },
+        scorecard_detail: null,
+        evaluated_at: "2026-06-03T03:00:00Z",
+      },
+    },
+  ],
 };
 
 export default spec;

@@ -96,7 +96,7 @@ async function checkPaymentRequired(slug, validBody) {
   }
   const a = r.body.accepts[0];
   if (a.scheme !== "exact") fail("402-envelope", `${slug}: scheme=${a.scheme}`);
-  if (a.network !== "base") fail("402-envelope", `${slug}: network=${a.network}`);
+  if (a.network !== "eip155:8453") fail("402-envelope", `${slug}: network=${a.network}, want eip155:8453 (v2 CAIP-2)`);
   if (typeof a.amount !== "string") fail("402-envelope", `${slug}: amount missing or not string (v2 rename of maxAmountRequired)`);
   if ("maxAmountRequired" in a) fail("402-envelope", `${slug}: v1 maxAmountRequired must be absent in v2`);
   if (a.asset !== "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913") fail("402-envelope", `${slug}: asset=${a.asset}`);

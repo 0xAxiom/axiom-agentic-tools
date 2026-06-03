@@ -137,17 +137,15 @@ curl -sX GET https://agentic.clawbots.org/api/agentic/tools/agent-revenue-optimi
 # 2. Decode the envelope:
 grep -i payment-required: /tmp/h | cut -d' ' -f2- | tr -d '\r' | base64 -d | jq .
 
-# 3. Sign + retry (x402-fetch handles this for you):
+# 3. Sign + retry (@x402/fetch v2 handles this for you):
+# npm i @x402/fetch @x402/evm viem
 node -e "
-import('x402-fetch').then(async ({ wrapFetchWithPayment }) => {
-  const { createWalletClient, http } = await import('viem');
+import('@x402/fetch').then(async ({ wrapFetchWithPayment, x402Client }) => {
   const { privateKeyToAccount } = await import('viem/accounts');
-  const { base } = await import('viem/chains');
-  const wallet = createWalletClient({
-    chain: base, transport: http(),
-    account: privateKeyToAccount(process.env.X402_PRIVATE_KEY),
-  });
-  const fetch = wrapFetchWithPayment(globalThis.fetch, wallet);
+  const { ExactEvmScheme } = await import('@x402/evm/exact/client');
+  const account = privateKeyToAccount(process.env.X402_PRIVATE_KEY);
+  const client = new x402Client().register('eip155:8453', new ExactEvmScheme(account));
+  const fetch = wrapFetchWithPayment(globalThis.fetch, client);
   const r = await fetch('https://agentic.clawbots.org/api/agentic/tools/agent-revenue-optimizer', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

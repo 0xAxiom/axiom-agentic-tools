@@ -13,8 +13,8 @@
       "headers": [
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, X-PAYMENT" },
-        { "key": "Access-Control-Expose-Headers", "value": "X-PAYMENT-RESPONSE" }
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, X-PAYMENT, PAYMENT-SIGNATURE" },
+        { "key": "Access-Control-Expose-Headers", "value": "X-PAYMENT-RESPONSE, PAYMENT-REQUIRED, PAYMENT-RESPONSE, EXTENSION-RESPONSES" }
       ]
     },
     {

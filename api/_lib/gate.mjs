@@ -1,10 +1,16 @@
 /**
- * x402-only access gate.
+ * x402 v2 access gate.
  *
  * No SIWE. No NFT Tool Pass path. Two outcomes:
  *
- *   - No `x-payment` header  → return { allowed: false, envelope: <x402 v1 body> }
- *   - `x-payment` present    → verify → settle → return { allowed: true, payment, settleResponseHeader }
+ *   - No payment header                       → { allowed: false, envelope: <x402 v2 body> }
+ *   - `payment-signature` or `x-payment` set  → verify → settle → { allowed: true, payment, settleResponseHeader }
+ *
+ * Accepts both header names during the v1→v2 transition:
+ *   - `payment-signature` (v2 spec, modern @x402/fetch@2.x)
+ *   - `x-payment`         (v1 spec, legacy x402-fetch@1.x — deprecated but
+ *                          still in the wild; we accept until prod-side
+ *                          telemetry shows zero v1 traffic for ≥7 days)
  *
  * Verify-fail and settle-fail log structured warnings and return
  * { allowed: false, envelope } so x402 SDKs can re-negotiate.
@@ -47,9 +53,14 @@ export async function checkAccess(req, opts = {}) {
   };
 
   const requirements = buildPaymentRequirements(req, safeOpts);
-  const xPayment = req.headers["x-payment"] || req.headers["X-PAYMENT"];
+  // v2 header takes precedence; fall back to v1 for legacy clients.
+  const paymentHeader =
+    req.headers["payment-signature"] ||
+    req.headers["PAYMENT-SIGNATURE"] ||
+    req.headers["x-payment"] ||
+    req.headers["X-PAYMENT"];
 
-  if (!xPayment) {
+  if (!paymentHeader) {
     return {
       allowed: false,
       envelope: buildPaymentRequired(req, safeOpts),
@@ -58,7 +69,7 @@ export async function checkAccess(req, opts = {}) {
 
   let verify;
   try {
-    verify = await verifyPayment(requirements, xPayment);
+    verify = await verifyPayment(requirements, paymentHeader);
   } catch (err) {
     warn({ at: "gate.verify", err: err.message });
     return {
@@ -79,7 +90,7 @@ export async function checkAccess(req, opts = {}) {
 
   let settle;
   try {
-    settle = await settlePayment(requirements, xPayment);
+    settle = await settlePayment(requirements, paymentHeader);
   } catch (err) {
     warn({ at: "gate.settle", err: err.message });
     return {

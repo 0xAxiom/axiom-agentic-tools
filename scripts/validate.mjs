@@ -18,9 +18,10 @@ import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { assertValidDescriptor } from "../api/_lib/descriptor.mjs";
+import { assertValidDescriptor, validateInput } from "../api/_lib/descriptor.mjs";
 import { list as registryList, registry } from "../api/_lib/registry.mjs";
 import { handleMcp } from "../api/_lib/mcp.mjs";
+import { buildPaymentRequired } from "../api/_lib/x402.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -167,6 +168,38 @@ async function check6_bazaar_schema_file() {
   }
 }
 
+/**
+ * Self-validate: run each tool's emitted `extensions.bazaar.schema` against
+ * its own `extensions.bazaar.info`. If they disagree, the Agentic Market
+ * Seller Tools validator will report "v2 discovery extension validation
+ * failed". This caught the 2026-05-30 bug where our schema described the
+ * bazaar block instead of the info object.
+ */
+async function check7_bazaar_self_validates_info() {
+  const specs = await registryList();
+  // Synthesize a minimal Vercel-like request so buildPaymentRequired can
+  // compute its resource URL (the value of that field doesn't matter here).
+  const reqStub = { url: "/api/agentic/tools/x", headers: { "x-forwarded-proto": "https", "x-forwarded-host": "agentic.clawbots.org", host: "agentic.clawbots.org" } };
+  for (const spec of specs) {
+    if (spec.priceUsd === 0) continue;  // free tools have no bazaar extension
+    const env = buildPaymentRequired(reqStub, {
+      priceUsd: String(spec.priceUsd),
+      description: spec.description,
+      maxTimeoutSeconds: spec.x402?.maxTimeoutSeconds ?? 60,
+      spec,
+    });
+    const info   = env?.extensions?.bazaar?.info;
+    const schema = env?.extensions?.bazaar?.schema;
+    if (!info)   { fail("bazaar-self-validate", `${spec.slug}: extensions.bazaar.info missing`); continue; }
+    if (!schema) { fail("bazaar-self-validate", `${spec.slug}: extensions.bazaar.schema missing`); continue; }
+    const r = validateInput(schema, info);
+    if (!r.valid) {
+      const sample = r.errors.slice(0, 3).map(e => `${e.path}: ${e.msg}`).join("; ");
+      fail("bazaar-self-validate", `${spec.slug}: info fails its own schema — ${sample}`);
+    }
+  }
+}
+
 async function main() {
   process.stdout.write("running validation...\n");
   await check1_descriptors();
@@ -175,6 +208,7 @@ async function main() {
   await check4_mcp_agreement();
   await check5_handlers();
   await check6_bazaar_schema_file();
+  await check7_bazaar_self_validates_info();
 
   if (failures.length === 0) {
     process.stdout.write("✓ all checks passed\n");

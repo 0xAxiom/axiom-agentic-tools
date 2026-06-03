@@ -21,7 +21,10 @@
  */
 
 export const USDC_BASE_ADDR = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
-export const DEFAULT_NETWORK = "base";
+// v2: CAIP-2 network identifier (was "base" pre-2026-05-30 cutover; CDP
+// /supported lists both `base + v1` and `eip155:8453 + v2` for Base mainnet,
+// but Bazaar discovery + Agentic Market validator are v2-only).
+export const DEFAULT_NETWORK = "eip155:8453";
 export const DEFAULT_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
 export const DEFAULT_PAY_TO = "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5";
 
@@ -53,11 +56,50 @@ const BAZAAR_EXTENSION_SCHEMA_URL = (
   + "/.well-known/schemas/x402-extension-bazaar-v2.json"
 );
 
-function authHeaders() {
+// CDP_API_KEY_SECRET may arrive in one of three formats:
+//   1. Raw PEM block (ECDSA P-256, multiline `-----BEGIN PRIVATE KEY-----…`)
+//   2. Base64 of that PEM (ECDSA encoded for env-var dashboards that mangle newlines)
+//   3. Single-line 88-char base64 (Ed25519 expanded private key, 64 bytes)
+// The @coinbase/cdp-sdk auto-detects (1) vs (3) inside generateJwt. We only
+// need to undo the (2) wrapping so the SDK sees raw PEM. (3) passes through
+// untouched: not BEGIN, base64-decode yields 64 binary bytes that don't start
+// with BEGIN, falls through to return-original.
+function normalizeCdpSecret(secret) {
+  if (!secret) return secret;
+  if (secret.startsWith("-----BEGIN")) return secret;
+  try {
+    const decoded = Buffer.from(secret, "base64").toString("utf-8");
+    if (decoded.startsWith("-----BEGIN")) return decoded;
+  } catch { /* fall through */ }
+  return secret;
+}
+
+// CDP-issued JWT must have:
+//   requestHost = "api.cdp.coinbase.com"               (NO scheme, NO path)
+//   requestPath = "/platform/v2/x402/<verb>"           (FULL path)
+// Mis-shaping these is the #1 cause of 401 from CDP /platform/v2/x402.
+const CDP_HOST = "api.cdp.coinbase.com";
+const CDP_BASE_PATH = "/platform/v2/x402";
+
+async function authHeaders(method, verbPath) {
   const h = { "content-type": "application/json", "accept": "application/json" };
-  if (CDP_KEY_ID && CDP_KEY_SECRET) {
-    h["x-cdp-key-id"]     = CDP_KEY_ID;
-    h["x-cdp-key-secret"] = CDP_KEY_SECRET;
+  if (!CDP_KEY_ID || !CDP_KEY_SECRET) return h;
+  if (!isCdpFacilitator()) return h;  // public facilitators don't need auth
+  // CDP requires a JWT signed with the EC private key in CDP_API_KEY_SECRET.
+  // @coinbase/x402 ships the canonical signer; it's safe in serverless.
+  try {
+    const { createAuthHeader, createCorrelationHeader } = await import("@coinbase/x402");
+    const secret = normalizeCdpSecret(CDP_KEY_SECRET);
+    h.Authorization = await createAuthHeader(
+      CDP_KEY_ID,
+      secret,
+      method,
+      CDP_HOST,
+      `${CDP_BASE_PATH}${verbPath}`,
+    );
+    try { h["Correlation-Context"] = createCorrelationHeader(); } catch {}
+  } catch (err) {
+    // Fall through with no auth — facilitator will 401 with a clear cause.
   }
   return h;
 }
@@ -79,7 +121,14 @@ export function dollarsToAtomicUSDC(dollarsStr) {
 function buildResourceUrl(req) {
   const proto = req.headers["x-forwarded-proto"] || "https";
   const host  = req.headers["x-forwarded-host"]  || req.headers.host;
-  return `${proto}://${host}${req.url}`;
+  // Strip query string. Vercel dynamic routes like /api/agentic/tools/[slug]
+  // expose req.url as "/api/agentic/tools/foo?slug=foo" — the duplicate slug
+  // in the query is a routing artifact, not part of the canonical resource
+  // identifier. CDP Bazaar catalogs by URL; including the query string makes
+  // each settle look like a different concrete URL and (combined with a
+  // routeTemplate :param mismatch) can prevent indexing promotion.
+  const path = (req.url || "/").split("?")[0];
+  return `${proto}://${host}${path}`;
 }
 
 /**
@@ -92,12 +141,30 @@ function buildResourceUrl(req) {
 function buildBazaarExtensionV2(spec, publicBaseUrl) {
   if (!spec) return null;
   const slug = spec.slug;
+  // spec.inputSchema is the SAME JSON Schema that route.mjs uses to validate
+  // request bodies (the 400-before-402 invariant). Surface a copy of it inside
+  // the bazaar extension so discovery systems (Agentic Market Seller Tools,
+  // CDP Bazaar catalog) can show consumers what the input shape must be —
+  // clears the "Input schema present: no" quality signal. Read-only here:
+  // route.mjs continues to use the same spec.inputSchema for actual validation;
+  // we do not mutate either copy.
   const inputSchema = spec.inputSchema || { type: "object" };
   const outputSchema = spec.outputSchema || { type: "object" };
   const exampleOutput = spec.examples?.[0]?.output ?? null;
   const exampleInput = spec.examples?.[0]?.input ?? null;
   const description = spec.description || spec.agentReadableSummary || "Axiom agentic tool";
 
+  // Bazaar v2 spec (specs/extensions/bazaar.md):
+  //   - info.input MUST contain { type, method, bodyType, body } for POST/PUT/PATCH.
+  //   - `body` is the example body (object|string), not a schema.
+  //   - `bodyType` is one of "json" | "form-data" | "text".
+  //   - `schema` is a JSON Schema that validates the **info** object — NOT the
+  //     bazaar extension block itself. Getting this wrong is what caused
+  //     Agentic Market's "SDK Parse Error: v2 discovery extension validation
+  //     failed: [(root): info is required]" — the validator ran our schema
+  //     against our info object, and our schema (incorrectly) described the
+  //     surrounding bazaar block whose root requires info, so info-validated-
+  //     against-that-schema failed because info has no `info` field at its root.
   return {
     discoverable: true,
     info: {
@@ -105,53 +172,80 @@ function buildBazaarExtensionV2(spec, publicBaseUrl) {
       input: {
         type: "http",
         method: "POST",
-        contentType: "application/json",
-        bodySchema: inputSchema,
-        example: exampleInput,
+        bodyType: "json",
+        body: exampleInput ?? {},
+        // Axiom additive field: the JSON Schema validating `body`. Surfacing
+        // it here lets Bazaar / Seller Tools / agent clients construct valid
+        // requests without trial-and-error. Read-only copy of spec.inputSchema;
+        // route.mjs continues to be the only writer of validation behavior.
+        inputSchema,
       },
       output: {
         type: "json",
-        schema: outputSchema,
         example: exampleOutput,
       },
     },
+    // Schema describes info, per specs/extensions/bazaar.md POST example.
+    // No $id — the self-hosted schema at BAZAAR_EXTENSION_SCHEMA_URL describes
+    // the surrounding bazaar block, not the info object this schema validates.
     schema: {
       $schema: "https://json-schema.org/draft/2020-12/schema",
-      $id: BAZAAR_EXTENSION_SCHEMA_URL,
       type: "object",
-      required: ["info"],
+      required: ["input"],
       properties: {
-        discoverable: { type: "boolean" },
-        info: {
+        description: { type: "string" },
+        input: {
           type: "object",
-          required: ["input"],
+          required: ["type", "method", "bodyType", "body"],
           properties: {
-            description: { type: "string" },
-            input: { type: "object", required: ["type"] },
-            output: { type: "object" },
+            type:        { type: "string", const: "http" },
+            method:      { type: "string", enum: ["POST", "PUT", "PATCH"] },
+            bodyType:    { type: "string", enum: ["json", "form-data", "text"] },
+            body:        { type: "object" },
+            queryParams: { type: "object" },
+            headers:     { type: "object", additionalProperties: { type: "string" } },
+            inputSchema: { type: "object" },
+          },
+          additionalProperties: false,
+        },
+        output: {
+          type: "object",
+          required: ["type"],
+          properties: {
+            type:    { type: "string" },
+            example: {},
           },
         },
-        routeTemplate: { type: "string" },
       },
     },
-    routeTemplate: "/api/agentic/tools/:slug",
-    routePath: slug && publicBaseUrl
-      ? `${publicBaseUrl}/api/agentic/tools/${slug}`
-      : null,
-    manifest: publicBaseUrl
-      ? `${publicBaseUrl}/api/agentic/manifest`
-      : null,
+    // NOTE: routeTemplate intentionally OMITTED. The v2 bazaar spec defines
+    // routeTemplate as the catalog key for parameterized routes (e.g.
+    // /users/:userId where :userId is a *data value*, not a *different tool*).
+    // Each of our 4 paid tool slugs is a DIFFERENT TOOL with different
+    // input/output schemas — using routeTemplate would collapse them all into
+    // ONE catalog entry. Per spec: "absent routeTemplate → use the concrete
+    // URL path". That's what we want — 1 entry per slug.
+    // Removed 2026-05-31 as part of PRODUCTION_INDEXING_GAP.md fix; killswitch
+    // (no routeTemplate) indexed cleanly while production (with routeTemplate)
+    // stayed in "processing" for 3+ hours.
+    //
+    // routePath + manifest are also dropped — Axiom-specific extras with no
+    // v2 spec grounding. The resource URL itself is already canonical.
   };
 }
 
 /**
- * Build one v2 PaymentRequirements object — element of accepts[]. v2 field
- * names: `amount` replaces v1 `maxAmountRequired`; `resource` / `description`
- * / `mimeType` / `outputSchema` / `extensions` move to the top-level envelope.
+ * Build a v2 PaymentRequirements object — element of accepts[].
  *
- * @param {object} req Vercel/Node request
+ * Pure v2 shape (spec §5.1.2). All v1 alias fields (`maxAmountRequired`,
+ * accept-level `resource`/`description`/`mimeType`) were dropped in the
+ * 2026-05-30 cutover. Legacy `x402-fetch@1.x` callers can no longer pay this
+ * envelope, but that package is officially deprecated; modern `@x402/fetch@2.x`
+ * reads this shape natively.
+ *
+ * @param {object} req Vercel/Node request (unused; kept for API stability)
  * @param {object} opts
- * @param {string} [opts.priceUsd]       dollar amount (e.g. "0.10")
+ * @param {string} [opts.priceUsd]          dollar amount (e.g. "0.10")
  * @param {number} [opts.maxTimeoutSeconds] default 60
  */
 export function buildPaymentRequirements(req, opts = {}) {
@@ -184,13 +278,39 @@ export function buildPaymentRequired(req, opts = {}) {
   const description = opts.description ?? opts.spec?.description ?? "Axiom agentic tool endpoint";
   const publicBaseUrl = opts.publicBaseUrl || process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org";
 
+  // Per-tool service metadata that Bazaar surfaces in catalog/search UI.
+  // Sanitization rules (bazaar.md §"Service Metadata on resource"):
+  //   serviceName: ≤32 ASCII chars; tags: ≤5 entries, each ≤32 ASCII chars.
+  const sanitizeTag = (t) => String(t).slice(0, 32).replace(/[^\x20-\x7E]/g, "");
+  const serviceName = (opts.spec?.title || opts.spec?.slug || "Axiom Agentic Tool").slice(0, 32);
+  const tags = Array.from(new Set([
+    "x402-v2",
+    "base",
+    "agentic",
+    "axiom",
+    opts.spec?.category || "agent-tools",
+  ].map(sanitizeTag).filter(Boolean))).slice(0, 5);
+
   const envelope = {
+    // v2 cutover (2026-05-30): kill-switch test confirmed CDP settles
+    // `network: "eip155:8453" + x402Version: 2 + scheme: "exact"` end-to-end
+    // (Basescan tx 0x591ded91…, V2_KILL_SWITCH_TEST.md). Modern @x402/fetch@2.x
+    // reads this shape natively. Agentic Market Seller Tools requires v2.
     x402Version: 2,
     error: opts.error ?? "PAYMENT-SIGNATURE header is required",
     resource: {
       url: resourceUrl,
       description,
       mimeType: "application/json",
+      // serviceName + tags + iconUrl surface in CDP Bazaar catalog/search UI
+      // per bazaar.md "Service Metadata on resource". Without iconUrl, our
+      // entry on agentic.market shows no pfp (other merchants display the
+      // icon at https://res.cloudinary.com/bdb-prod/image/upload/.../bazaar-icons/<hash>.jpg
+      // — CDP proxies our URL through that CDN). Avatar lives on the
+      // canonical clawbots.org host alongside the agent-card image.
+      serviceName,
+      tags,
+      iconUrl: "https://www.clawbots.org/avatar.jpg",
     },
     accepts: [requirement],
     extensions: {},
@@ -199,9 +319,9 @@ export function buildPaymentRequired(req, opts = {}) {
   if (opts.spec) {
     const bazaar = buildBazaarExtensionV2(opts.spec, publicBaseUrl.replace(/\/$/, ""));
     if (bazaar) envelope.extensions.bazaar = bazaar;
-    if (opts.spec.outputSchema) {
-      envelope.outputSchema = opts.spec.outputSchema;
-    }
+    // Top-level outputSchema dropped in v2: callers discover the output
+    // schema via extensions.bazaar.info.output and the per-tool descriptor
+    // surfaces (/api/agentic/manifest, /api/agentic/openapi.json).
   }
 
   return envelope;
@@ -211,9 +331,10 @@ async function callFacilitator(path, body) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), FACILITATOR_TIMEOUT_MS);
   try {
+    const headers = await authHeaders("POST", path);
     const r = await fetch(`${FACILITATOR_URL}${path}`, {
       method: "POST",
-      headers: authHeaders(),
+      headers,
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });
@@ -234,29 +355,62 @@ async function callFacilitator(path, body) {
   }
 }
 
+// CDP /platform/v2/x402 expects paymentPayload as a decoded object, not the
+// base64 string that arrives in the X-PAYMENT header. (Other facilitators
+// like x402.org/facilitator accept the base64 directly.) Decode defensively.
+function decodePaymentPayload(payload) {
+  if (!payload) return null;
+  if (typeof payload === "object") return payload;
+  try {
+    return JSON.parse(Buffer.from(payload, "base64").toString("utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+// v2 facilitator client. @x402/core's HTTPFacilitatorClient wraps the
+// canonical v2 request shape (`{x402Version, paymentPayload, paymentRequirements}`),
+// auth header injection, EXTENSION-RESPONSES logging, and schema validation.
+// @coinbase/x402 supplies the CDP JWT auth helper (createFacilitatorConfig).
+let _facilitatorClient = null;
+async function getFacilitator() {
+  if (_facilitatorClient) return _facilitatorClient;
+  const [{ createFacilitatorConfig }, { HTTPFacilitatorClient }] = await Promise.all([
+    import("@coinbase/x402"),
+    import("@x402/core/http"),
+  ]);
+  // normalizeCdpSecret pre-decodes the env-stored base64 PEM (for ECDSA keys);
+  // Ed25519 single-line base64 passes through unchanged (see normalizeCdpSecret).
+  const secret = normalizeCdpSecret(CDP_KEY_SECRET);
+  if (process.env.CDP_API_KEY_SECRET) process.env.CDP_API_KEY_SECRET = secret;
+  const config = isCdpFacilitator() && CDP_KEY_ID && secret
+    ? createFacilitatorConfig(CDP_KEY_ID, secret)
+    : { url: FACILITATOR_URL };
+  _facilitatorClient = new HTTPFacilitatorClient(config);
+  return _facilitatorClient;
+}
+
 /**
  * Verify a payment authorization with the facilitator. Does NOT move funds.
  * @returns {Promise<{ isValid: boolean, payer?: string, reason?: string, extensionResponses?: string|null }>}
  */
 export async function verifyPayment(paymentRequirements, paymentPayloadB64) {
-  const r = await callFacilitator("/verify", {
-    paymentRequirements,
-    paymentPayload: paymentPayloadB64,
-  });
-  if (!r.ok) {
-    return {
-      isValid: false,
-      reason: r.error || `facilitator /verify ${r.status}`,
-      extensionResponses: r.extensionResponses,
-    };
+  const paymentPayload = decodePaymentPayload(paymentPayloadB64);
+  if (!paymentPayload) {
+    return { isValid: false, reason: "could not decode paymentPayload (bad X-PAYMENT)" };
   }
-  const j = r.json || {};
-  return {
-    isValid: j.isValid === true,
-    payer: j.payer || j.payerAddress || null,
-    reason: j.invalidReason || j.error || null,
-    extensionResponses: r.extensionResponses,
-  };
+  try {
+    const facilitator = await getFacilitator();
+    const r = await facilitator.verify(paymentPayload, paymentRequirements);
+    return {
+      isValid: r.isValid === true,
+      payer: r.payer || null,
+      reason: r.invalidReason || null,
+      extensionResponses: null,
+    };
+  } catch (err) {
+    return { isValid: false, reason: err.message || "verify error" };
+  }
 }
 
 /**
@@ -264,30 +418,32 @@ export async function verifyPayment(paymentRequirements, paymentPayloadB64) {
  * @returns {Promise<{ success: boolean, transaction?: string, payer?: string, network?: string, reason?: string, extensionResponses?: string|null }>}
  */
 export async function settlePayment(paymentRequirements, paymentPayloadB64) {
-  const r = await callFacilitator("/settle", {
-    paymentRequirements,
-    paymentPayload: paymentPayloadB64,
-  });
-  if (!r.ok) {
-    return {
-      success: false,
-      reason: r.error || `facilitator /settle ${r.status}`,
-      extensionResponses: r.extensionResponses,
-    };
+  const paymentPayload = decodePaymentPayload(paymentPayloadB64);
+  if (!paymentPayload) {
+    return { success: false, reason: "could not decode paymentPayload" };
   }
-  const j = r.json || {};
-  return {
-    success: j.success === true,
-    transaction: j.transaction || j.txHash || null,
-    payer: j.payer || j.payerAddress || null,
-    network: j.network || NETWORK,
-    reason: j.errorReason || j.error || null,
-    extensionResponses: r.extensionResponses,
-  };
+  try {
+    const facilitator = await getFacilitator();
+    const r = await facilitator.settle(paymentPayload, paymentRequirements);
+    return {
+      success: r.success === true,
+      transaction: r.transaction || null,
+      payer: r.payer || null,
+      network: r.network || NETWORK,
+      reason: r.errorReason || null,
+      extensionResponses: null,
+    };
+  } catch (err) {
+    return { success: false, reason: err.message || "settle error" };
+  }
 }
 
+
 /**
- * Base64-encoded JSON shipped in X-PAYMENT-RESPONSE header.
+ * Base64-encoded JSON shipped in PAYMENT-RESPONSE header (v2 transport spec
+ * section "Settlement Response Delivery") and the legacy X-PAYMENT-RESPONSE
+ * (v1 header — kept as an alias by route.mjs for legacy x402-fetch@1.x clients
+ * during the deprecation window).
  */
 export function encodeSettleResponse(settle) {
   const obj = {
@@ -298,6 +454,9 @@ export function encodeSettleResponse(settle) {
   };
   return Buffer.from(JSON.stringify(obj), "utf-8").toString("base64");
 }
+
+// v2 spec naming alias — same payload, clearer at call sites.
+export const encodePaymentResponseHeader = encodeSettleResponse;
 
 export default {
   USDC_BASE_ADDR,
@@ -312,4 +471,5 @@ export default {
   verifyPayment,
   settlePayment,
   encodeSettleResponse,
+  encodePaymentResponseHeader,
 };

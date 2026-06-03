@@ -41,6 +41,11 @@ import { wrapFetchWithPayment, decodeXPaymentResponse } from "x402-fetch";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Agent, setGlobalDispatcher } from "undici";
+
+// Some tools emit PAYMENT-REQUIRED headers up to ~24 KiB. Node fetch's
+// default 16 KiB ceiling otherwise rejects them with "fetch failed".
+setGlobalDispatcher(new Agent({ maxHeaderSize: 128 * 1024 }));
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..");

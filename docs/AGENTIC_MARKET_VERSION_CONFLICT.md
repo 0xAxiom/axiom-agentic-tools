@@ -1,5 +1,22 @@
 # Agentic Market vs CDP — x402 Version Conflict Escalation
 
+> **SUPERSEDED 2026-05-30 21:50 UTC.** This document's central claim — that
+> the published x402 client SDK cannot pay a v2-on-`eip155:8453` server — is
+> wrong. It analyzed `x402-fetch@1.2.0`, which is the **deprecated v1 legacy
+> package**. The modern client `@x402/fetch@2.14.0` (npm `@x402` scope,
+> published 2026-05-29) natively supports CAIP-2 and v2 payloads. Production
+> cut over to v2 the same day; first prod v2 settlement at
+> [`0x53ce947d…`](https://basescan.org/tx/0x53ce947db08bd972a33a376303d3bc7b1ebd6711f8851386ef9b31f9b2b88a96).
+>
+> Read these instead:
+> - **AGENTIC_MARKET_COMPATIBILITY_PLAN.md** — corrected analysis + cutover plan
+> - **V2_KILL_SWITCH_TEST.md** — end-to-end pre-cutover verification
+> - **DISCOVERY_TIMELINE.md** — post-cutover Bazaar + Agentic Market state
+> - **AGENTIC_MARKET_SUBMISSION.md** — manual Seller Tools submission instructions
+>
+> Do not send the §6 escalation draft below to x402 Foundation or Agentic
+> Market — its premise is no longer true. Kept here for audit history only.
+
 **Date:** 2026-05-30 (17:55 UTC investigation, freshly re-probed)
 **Status:** **ECOSYSTEM VERSION MISMATCH**, not an Axiom bug. CDP now
 supports v2 — but only behind a different network identifier (`eip155:8453`)

@@ -250,7 +250,12 @@ export function createAgenticRoute(spec, handler, opts = {}) {
     }
 
     res.setHeader("x-request-id", requestId);
-    if (settleResponseHeader) res.setHeader("x-payment-response", settleResponseHeader);
+    if (settleResponseHeader) {
+      // v2 header (PAYMENT-RESPONSE) + v1 alias (X-PAYMENT-RESPONSE) so both
+      // modern @x402/fetch@2.x and legacy x402-fetch@1.x clients see it.
+      res.setHeader("PAYMENT-RESPONSE", settleResponseHeader);
+      res.setHeader("x-payment-response", settleResponseHeader);
+    }
     res.setHeader("cache-control", "no-store");
     const elapsed = Date.now() - start;
     log({

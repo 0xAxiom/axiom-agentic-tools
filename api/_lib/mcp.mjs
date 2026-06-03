@@ -17,18 +17,20 @@
 import { list, invoke } from "./registry.mjs";
 import { log } from "./log.mjs";
 
-export const MCP_PROTOCOL_VERSION = "2025-11-25";
-// MCP protocol versions we accept on `initialize`. Per the spec the server
-// MUST respond with the same protocolVersion the client requested when it
-// supports that version (returning a newer one is a spec violation that
-// causes spec-strict crawlers like 8004scan to mark the endpoint UNHEALTHY).
-// If the client requests something we don't recognise, we fall back to
-// MCP_PROTOCOL_VERSION (signalling "this is what we speak").
+// Default protocolVersion served by GET introspection AND used as the fallback
+// when a POST `initialize` requests a version we don't recognise. MUST match
+// the `version` field of the MCP service entry in
+// www.clawbots.org/.well-known/agent-registration.json — 8004scan's health
+// probe fetches GET (no body, no negotiation possible) and compares against
+// the declared version. Mismatch → "Unhealthy". Was 2025-11-25 until the
+// 2026-05-31 fix; clients that explicitly request 2025-11-25 in their POST
+// initialize still receive it via negotiation (it stays in the supported set).
+export const MCP_PROTOCOL_VERSION = "2025-06-18";
 const MCP_SUPPORTED_PROTOCOL_VERSIONS = new Set([
   "2024-11-05",   // initial published MCP protocol
   "2025-03-26",
-  "2025-06-18",
-  "2025-11-25",   // current — also our default
+  "2025-06-18",   // current default (matches agent-registration.json)
+  "2025-11-25",   // newer; available via negotiation for clients that ask
 ]);
 function negotiateProtocolVersion(clientRequested) {
   if (clientRequested && MCP_SUPPORTED_PROTOCOL_VERSIONS.has(clientRequested)) {
