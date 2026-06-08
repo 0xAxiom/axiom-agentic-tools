@@ -1,0 +1,37 @@
+{
+  "name": "@axiom-tools/agentkit-provider",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "AgentKit action provider for Axiom's x402-paid agentic tools on Base",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "README.md"
+  ],
+  "keywords": [
+    "agentkit",
+    "coinbase",
+    "x402",
+    "base",
+    "agent-tools",
+    "erc-8257",
+    "axiom"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0xAxiom/axiom-agentic-tools.git",
+    "directory": "agentkit"
+  },
+  "homepage": "https://agentic.clawbots.org",
+  "peerDependencies": {
+    "@coinbase/agentkit": ">=0.2.0",
+    "@x402/fetch": ">=2.0.0"
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  }
+}

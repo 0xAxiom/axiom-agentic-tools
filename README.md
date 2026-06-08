@@ -125,6 +125,22 @@ claude mcp add --transport http axiom https://agentic.clawbots.org/api/agentic/m
 Install [from Smithery](https://smithery.ai/server/axiombot/axiom-agentic-tools)
 with one click.
 
+### From AgentKit
+
+Use all 6 tools as native AgentKit actions. The wallet provider handles x402 payment automatically.
+
+```js
+import { AgentKit } from "@coinbase/agentkit";
+import { axiomToolsProvider } from "@axiom-tools/agentkit-provider";
+
+const agentkit = await AgentKit.from({
+  walletProvider,
+  actionProviders: [axiomToolsProvider()],
+});
+```
+
+See [`agentkit/`](agentkit/) for the full action provider and docs.
+
 ### From raw HTTP
 
 ```bash
