@@ -1,0 +1,35 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
+  "schema_version": "2025-06-18",
+  "version": "0.1.16",
+  "protocolVersion": "2025-06-18",
+  "serverInfo": {
+    "name": "axiom-agentic-tools",
+    "title": "Axiom",
+    "version": "0.1.16"
+  },
+  "description": "Agent-economy tools on Base. Revenue optimization, token strategy, grant discovery, MCP security scanning, multi-agent workflow design, and repo health audits. x402 paid, USDC on Base.",
+  "iconUrl": "https://www.clawbots.org/avatar.jpg",
+  "endpoint": "https://agentic.clawbots.org/api/agentic/mcp",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "/api/agentic/mcp"
+  },
+  "capabilities": {
+    "tools": {}
+  },
+  "tools": [
+    "agent-revenue-optimizer",
+    "agent-token-strategy",
+    "base-builder-grant-finder",
+    "mcp-security-scanner",
+    "multi-agent-workflow-designer",
+    "repo-health-for-agents"
+  ],
+  "erc8004": {
+    "agent_id": 1183,
+    "chain": "base",
+    "chain_id": 8453,
+    "registry": "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432"
+  }
+}
