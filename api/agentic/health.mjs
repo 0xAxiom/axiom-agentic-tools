@@ -7,7 +7,7 @@
  */
 
 import { size } from "../_lib/registry.mjs";
-import { isCdpFacilitator, USDC_BASE_ADDR, DEFAULT_NETWORK } from "../_lib/x402.mjs";
+import { isCdpFacilitator, USDC_BASE_ADDR, DEFAULT_NETWORK, normalizeNetwork } from "../_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION } from "../_lib/mcp.mjs";
 
 export default async function handler(req, res) {
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
     facilitatorIsCdp: isCdpFacilitator(),
     mcpProtocolVersion: MCP_PROTOCOL_VERSION,
     payTo: process.env.X402_PAY_TO || "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
-    network: process.env.X402_NETWORK || DEFAULT_NETWORK,
+    network: normalizeNetwork(process.env.X402_NETWORK || DEFAULT_NETWORK),
     asset: USDC_BASE_ADDR,
     registryError,
   });

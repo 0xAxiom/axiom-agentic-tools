@@ -28,6 +28,12 @@ export const DEFAULT_NETWORK = "eip155:8453";
 export const DEFAULT_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
 export const DEFAULT_PAY_TO = "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5";
 
+export function normalizeNetwork(network) {
+  // Some Vercel envs still carry the old v1 alias. Keep operator env drift from
+  // leaking a v1 `base` value into v2 PaymentRequired envelopes.
+  return network === "base" ? DEFAULT_NETWORK : network;
+}
+
 /**
  * Per the x402 v2 transport spec (specs/transports-v2/http.md), the canonical
  * wire location for the PaymentRequired object is the base64-encoded
@@ -46,7 +52,7 @@ const FACILITATOR_URL = (process.env.X402_FACILITATOR_URL || DEFAULT_FACILITATOR
 const CDP_KEY_ID      = process.env.CDP_API_KEY_ID || null;
 const CDP_KEY_SECRET  = process.env.CDP_API_KEY_SECRET || null;
 const PAY_TO          = process.env.X402_PAY_TO || DEFAULT_PAY_TO;
-const NETWORK         = process.env.X402_NETWORK || DEFAULT_NETWORK;
+const NETWORK         = normalizeNetwork(process.env.X402_NETWORK || DEFAULT_NETWORK);
 const FACILITATOR_TIMEOUT_MS = 15_000;
 
 // Self-hosted so the discovery surface does not depend on an external URL
