@@ -24,7 +24,7 @@ export const USDC_BASE_ADDR = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 // v2: CAIP-2 network identifier (was "base" pre-2026-05-30 cutover; CDP
 // /supported lists both `base + v1` and `eip155:8453 + v2` for Base mainnet,
 // but Bazaar discovery + Agentic Market validator are v2-only).
-export const DEFAULT_NETWORK = "base";
+export const DEFAULT_NETWORK = "eip155:8453";
 export const DEFAULT_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
 export const DEFAULT_PAY_TO = "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5";
 
@@ -256,7 +256,6 @@ export function buildPaymentRequirements(req, opts = {}) {
     scheme: "exact",
     network: NETWORK,
     amount: atomic,
-    maxAmountRequired: atomic,
     asset: USDC_BASE_ADDR,
     payTo: PAY_TO,
     maxTimeoutSeconds,

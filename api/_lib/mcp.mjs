@@ -74,6 +74,17 @@ function jsonrpcError(id, code, message, data) {
   return { jsonrpc: "2.0", id, error: err };
 }
 
+function normalizeMetaPayment(value) {
+  if (typeof value === "string") return value;
+  if (value == null) return null;
+  return JSON.stringify(value);
+}
+
+function paymentResponseMeta(headers = {}) {
+  const paymentResponse = headers["payment-response"] || headers["x-payment-response"];
+  return paymentResponse ? { "x402/payment-response": paymentResponse } : undefined;
+}
+
 function specToMcpTool(spec) {
   // All Axiom tools are side-effect-free probes: GitHub Contents API reads,
   // x402 envelope inspections, template lookups, curated-dataset filters.
@@ -114,42 +125,40 @@ function specToMcpTool(spec) {
 async function handleToolsCall(id, params, req) {
   const name = params?.name;
   const args = params?.arguments || {};
+  const meta = params?._meta || {};
   if (!name || typeof name !== "string") {
     return jsonrpcError(id, -32602, "Missing tool name");
   }
 
-  // Forward x-payment + auth headers from the MCP transport.
-  // Node/Vercel lowercases header keys, but iterate case-insensitively for safety.
+  // Forward auth/request headers from the MCP transport. Payment may arrive
+  // either as the legacy HTTP X-PAYMENT header or in the MCP-native
+  // params._meta["x402/payment"] field used by x402-aware MCP clients.
   const headers = {};
   const wanted = new Set(["x-payment", "authorization", "x-request-id"]);
   for (const k of Object.keys(req?.headers || {})) {
     if (wanted.has(k.toLowerCase())) headers[k.toLowerCase()] = req.headers[k];
   }
+  const mcpPayment = normalizeMetaPayment(meta["x402/payment"]);
+  if (mcpPayment) headers["x-payment"] = mcpPayment;
 
   const result = await invoke(name, args, headers);
 
   if (result.status === 200) {
-    return jsonrpcOk(id, {
+    const out = {
       content: [{ type: "text", text: JSON.stringify(result.body, null, 2) }],
       structuredContent: result.body,
       isError: false,
-    });
+    };
+    const metaOut = paymentResponseMeta(result.headers);
+    if (metaOut) out._meta = metaOut;
+    return jsonrpcOk(id, out);
   }
 
   if (result.status === 402) {
     return jsonrpcOk(id, {
       isError: true,
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify({
-            error: "payment_required",
-            status: 402,
-            x402: result.body,
-            hint: "Sign an EIP-3009 transferWithAuthorization against the accepts[0] requirement and retry tools/call with the resulting X-PAYMENT header on the HTTP transport.",
-          }, null, 2),
-        },
-      ],
+      structuredContent: result.body,
+      content: [{ type: "text", text: JSON.stringify(result.body, null, 2) }],
     });
   }
 

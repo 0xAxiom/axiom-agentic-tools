@@ -46,17 +46,20 @@ async function main() {
         fail(spec.slug, `expected 402 on unpaid call, got ${paymentRequired.status} body=${JSON.stringify(paymentRequired.body).slice(0,200)}`);
       } else {
         const body = paymentRequired.body;
-        if (body?.x402Version !== 1) fail(spec.slug, "x402Version != 1");
+        if (body?.x402Version !== 2) fail(spec.slug, "x402Version != 2");
+        if (typeof body?.resource !== "object" || !body.resource?.url) fail(spec.slug, "top-level resource{} missing or url empty");
         if (!Array.isArray(body?.accepts) || body.accepts.length === 0) fail(spec.slug, "accepts[] empty");
         else {
           const a = body.accepts[0];
           if (a.scheme !== "exact") fail(spec.slug, `scheme=${a.scheme}`);
-          if (a.network !== "base") fail(spec.slug, `network=${a.network}`);
+          if (a.network !== "eip155:8453") fail(spec.slug, `network=${a.network}`);
+          if (typeof a.amount !== "string") fail(spec.slug, "amount missing or not string");
+          if ("maxAmountRequired" in a) fail(spec.slug, "v1 maxAmountRequired must be absent");
           if (a.asset !== "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913") fail(spec.slug, `asset=${a.asset}`);
           if (a.payTo !== spec.x402.payTo) fail(spec.slug, `payTo drift`);
           if (a.extra?.name !== "USD Coin" || a.extra?.version !== "2") fail(spec.slug, `extra=${JSON.stringify(a.extra)}`);
-          if (a.extensions?.bazaar?.discoverable !== true) fail(spec.slug, "bazaar.discoverable !== true");
-          if (!a.extensions?.bazaar?.routeTemplate) fail(spec.slug, "bazaar.routeTemplate missing");
+          if (a.extensions?.bazaar) fail(spec.slug, "bazaar extension must be top-level, not accept-level");
+          if (body.extensions?.bazaar?.discoverable !== true) fail(spec.slug, "bazaar.discoverable !== true");
         }
         ok(`${spec.slug} 402 envelope conformant`);
       }
