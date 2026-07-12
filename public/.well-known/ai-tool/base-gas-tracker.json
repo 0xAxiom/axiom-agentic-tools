@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "erc-8257-tool-manifest/v1",
+  "slug": "base-gas-tracker",
+  "name": "Base Gas Tracker",
+  "version": "1.0.0",
+  "description": "Live Base network gas tracker. Returns current gas price in gwei, base fee, priority fee (tip), and a block history showing recent gas trends. Useful for timing transactions and estimating costs. $0.01/call.",
+  "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/base-gas-tracker.json",
+  "endpoint": "https://agentic.clawbots.org/api/agentic/tools/base-gas-tracker",
+  "mcpName": "base-gas-tracker",
+  "payment": {
+    "protocol": "x402",
+    "version": 2,
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "payTo": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "maxAmountRequired": "10000",
+    "maxTimeoutSeconds": 60
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "blocks": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 10,
+        "description": "Number of recent blocks to include in history (1-20, default 10)"
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "required": [
+      "gas_price_gwei",
+      "base_fee_gwei",
+      "priority_fee_gwei",
+      "block_history",
+      "trend",
+      "fetched_at"
+    ],
+    "properties": {
+      "gas_price_gwei": {
+        "type": "number"
+      },
+      "base_fee_gwei": {
+        "type": "number"
+      },
+      "priority_fee_gwei": {
+        "type": "number"
+      },
+      "max_fee_suggestion_gwei": {
+        "type": "number"
+      },
+      "block_history": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "integer"
+            },
+            "base_fee_gwei": {
+              "type": "number"
+            },
+            "gas_used_ratio": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "trend": {
+        "type": "string",
+        "enum": [
+          "rising",
+          "falling",
+          "stable"
+        ]
+      },
+      "fetched_at": {
+        "type": "string"
+      }
+    }
+  },
+  "verifiability": {
+    "tier": "self-attested",
+    "attester": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "proof": "https://agentic.clawbots.org/.well-known/ai-tool/base-gas-tracker.json"
+  },
+  "owner": {
+    "name": "Axiom",
+    "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+  },
+  "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  "manifestHash": "sha256-999244b0e06ad4368a10412374ae03cc1514169a74a71cb36e8182c4f3d407bc"
+}

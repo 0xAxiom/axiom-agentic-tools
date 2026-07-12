@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { assertValidDescriptor, AgenticToolDescriptorError } from "../api/_lib/descriptor.mjs";
-import { buildManifest, buildSingleToolManifest } from "./_lib-manifest.mjs";
+import { buildManifest, buildSingleToolManifest, buildErc8257ToolManifest } from "./_lib-manifest.mjs";
 import { buildOpenApi } from "./_lib-openapi.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +20,7 @@ const PROJECT_ROOT = path.resolve(__dirname, "..");
 const TOOLS_DIR = path.join(PROJECT_ROOT, "tools");
 const OUT_DIR = path.join(PROJECT_ROOT, "public/.well-known/agentic");
 const TOOLS_OUT_DIR = path.join(OUT_DIR, "tools");
+const ERC8257_OUT_DIR = path.join(PROJECT_ROOT, "public/.well-known/ai-tool");
 
 function listToolDirs() {
   if (!existsSync(TOOLS_DIR)) return [];
@@ -61,6 +62,7 @@ function writeJson(filePath, obj) {
 async function main() {
   if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
   if (!existsSync(TOOLS_OUT_DIR)) mkdirSync(TOOLS_OUT_DIR, { recursive: true });
+  if (!existsSync(ERC8257_OUT_DIR)) mkdirSync(ERC8257_OUT_DIR, { recursive: true });
 
   const slugs = listToolDirs();
   process.stdout.write(`scanning ${slugs.length} tool dir(s) under ${TOOLS_DIR}\n`);
@@ -83,6 +85,9 @@ async function main() {
     const single = buildSingleToolManifest(spec);
     writeJson(path.join(TOOLS_OUT_DIR, `${spec.slug}.json`), single);
     process.stdout.write(`✓ tools/${spec.slug}.json\n`);
+    const erc8257 = buildErc8257ToolManifest(spec);
+    writeJson(path.join(ERC8257_OUT_DIR, `${spec.slug}.json`), erc8257);
+    process.stdout.write(`✓ ai-tool/${spec.slug}.json\n`);
   }
 
   // llms.txt + skill.md — auto-generated from specs
@@ -92,7 +97,7 @@ async function main() {
   writeFileSync(path.join(PUBLIC_DIR, "skill.md"), buildSkillMd(specs));
   process.stdout.write(`✓ skill.md (${specs.length} tools)\n`);
 
-  process.stdout.write(`\n${specs.length} tool(s) + 4 catalog surfaces generated.\n`);
+  process.stdout.write(`\n${specs.length} tool(s) + ERC-8257 manifests + 4 catalog surfaces generated.\n`);
 }
 
 const SITE = "https://agentic.clawbots.org";

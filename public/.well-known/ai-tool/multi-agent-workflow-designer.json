@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "erc-8257-tool-manifest/v1",
+  "slug": "multi-agent-workflow-designer",
+  "name": "Multi-Agent Workflow Designer",
+  "version": "0.1.0",
+  "description": "Compose a directed acyclic graph of public x402, MCP, and A2A tools that achieves a stated agent goal. Returns step-by-step plan with tool slug, endpoint URL, protocol, inputs, dependencies, per-step cost and latency, total estimated cost, and an executable plan in either a2a-json-rpc or shell-curl form. Useful for autonomous agents that need to pick which paid tools to chain.",
+  "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/multi-agent-workflow-designer.json",
+  "endpoint": "https://agentic.clawbots.org/api/agentic/tools/multi-agent-workflow-designer",
+  "mcpName": "multi-agent-workflow-designer",
+  "payment": {
+    "protocol": "x402",
+    "version": 2,
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "payTo": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "maxAmountRequired": "100000",
+    "maxTimeoutSeconds": 60
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "goal"
+    ],
+    "properties": {
+      "goal": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 512,
+        "description": "Plain-English agent goal, e.g. 'sweep top 5 floor NFTs in collection X if contract is safe and gas is low'."
+      },
+      "budget_usd": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000,
+        "description": "Maximum total spend across all chained tool calls. Steps over budget are pruned."
+      },
+      "max_steps": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 12,
+        "description": "Cap on number of steps in the returned DAG."
+      },
+      "output_format": {
+        "type": "string",
+        "enum": [
+          "a2a-json-rpc",
+          "shell-curl"
+        ],
+        "description": "Executable plan format. Defaults to a2a-json-rpc."
+      },
+      "preferred_protocols": {
+        "type": "array",
+        "maxItems": 4,
+        "items": {
+          "type": "string",
+          "enum": [
+            "x402",
+            "mcp",
+            "a2a",
+            "rest"
+          ]
+        },
+        "description": "Restrict catalog selection to these protocols. Empty = all."
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "goal",
+      "steps",
+      "total_cost_usd",
+      "total_latency_ms_estimate",
+      "fallbacks",
+      "executable_plan",
+      "output_format",
+      "budget_status",
+      "evidence",
+      "generated_at"
+    ],
+    "properties": {
+      "goal": {
+        "type": "string",
+        "minLength": 1
+      },
+      "steps": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 12,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "step_id",
+            "tool_slug",
+            "tool_url",
+            "protocol",
+            "category",
+            "inputs",
+            "depends_on",
+            "cost_usd",
+            "latency_ms",
+            "rationale"
+          ],
+          "properties": {
+            "step_id": {
+              "type": "string",
+              "pattern": "^s[0-9]+$"
+            },
+            "tool_slug": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tool_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "protocol": {
+              "type": "string",
+              "enum": [
+                "x402",
+                "mcp",
+                "a2a",
+                "rest"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "gas",
+                "safety",
+                "nft-market",
+                "wallet-risk",
+                "token-due-diligence",
+                "identity",
+                "narrative",
+                "influence",
+                "portfolio",
+                "tokenomics",
+                "indexer",
+                "block-explorer"
+              ]
+            },
+            "inputs": {
+              "type": "object"
+            },
+            "depends_on": {
+              "type": "array",
+              "maxItems": 11,
+              "items": {
+                "type": "string",
+                "pattern": "^s[0-9]+$"
+              }
+            },
+            "cost_usd": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "latency_ms": {
+              "type": "integer",
+              "minimum": 50,
+              "maximum": 60000
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 240
+            }
+          }
+        }
+      },
+      "total_cost_usd": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000
+      },
+      "total_latency_ms_estimate": {
+        "type": "integer",
+        "minimum": 50,
+        "maximum": 600000
+      },
+      "fallbacks": {
+        "type": "array",
+        "maxItems": 12,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "for_step",
+            "tool_slug",
+            "tool_url",
+            "protocol",
+            "reason"
+          ],
+          "properties": {
+            "for_step": {
+              "type": "string",
+              "pattern": "^s[0-9]+$"
+            },
+            "tool_slug": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tool_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "protocol": {
+              "type": "string",
+              "enum": [
+                "x402",
+                "mcp",
+                "a2a",
+                "rest"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 200
+            }
+          }
+        }
+      },
+      "executable_plan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "format",
+          "payload"
+        ],
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "a2a-json-rpc",
+              "shell-curl"
+            ]
+          },
+          "payload": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          }
+        }
+      },
+      "output_format": {
+        "type": "string",
+        "enum": [
+          "a2a-json-rpc",
+          "shell-curl"
+        ]
+      },
+      "budget_status": {
+        "type": "string",
+        "enum": [
+          "under_budget",
+          "no_budget_specified",
+          "pruned_to_budget",
+          "over_budget_unprunable"
+        ]
+      },
+      "evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "catalog_version",
+          "catalog_entries_considered",
+          "matched_keywords"
+        ],
+        "properties": {
+          "catalog_version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "catalog_entries_considered": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "matched_keywords": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 48
+            }
+          }
+        }
+      },
+      "generated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
+  },
+  "verifiability": {
+    "tier": "self-attested",
+    "attester": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "proof": "https://agentic.clawbots.org/.well-known/ai-tool/multi-agent-workflow-designer.json"
+  },
+  "owner": {
+    "name": "Axiom",
+    "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+  },
+  "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  "manifestHash": "sha256-36af245414bf86f9219a93bb81ce7ddf7f76caf78290e8d8f11e3fcc83bc46ed"
+}

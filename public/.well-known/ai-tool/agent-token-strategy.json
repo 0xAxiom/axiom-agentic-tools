@@ -1,0 +1,409 @@
+{
+  "schemaVersion": "erc-8257-tool-manifest/v1",
+  "slug": "agent-token-strategy",
+  "name": "Agent Token Strategy",
+  "version": "0.1.0",
+  "description": "Design a non-security token strategy for an autonomous agent. Returns a deployable spec: symbol, supply, distribution allocations summing to 100, OpenZeppelin contract templates (ERC20, ERC4626, ERC721), fair-launch defaults, a six-criterion non-security checklist, an estimated Base deploy cost, and a curated risks list covering Sybil, LP rug, and key-compromise vectors.",
+  "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/agent-token-strategy.json",
+  "endpoint": "https://agentic.clawbots.org/api/agentic/tools/agent-token-strategy",
+  "mcpName": "agent-token-strategy",
+  "payment": {
+    "protocol": "x402",
+    "version": 2,
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "payTo": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "maxAmountRequired": "150000",
+    "maxTimeoutSeconds": 60
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "agent_name",
+      "symbol",
+      "pattern"
+    ],
+    "properties": {
+      "agent_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Display name of the agent the token represents."
+      },
+      "symbol": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9]{1,9}$",
+        "description": "Ticker symbol, 2-10 chars, A-Z and digits, leading letter."
+      },
+      "pattern": {
+        "type": "string",
+        "enum": [
+          "fair-launch-axiom-style",
+          "staking-loop",
+          "minimal-erc20"
+        ],
+        "description": "Which template to base the strategy on."
+      },
+      "total_supply": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 1000000000000,
+        "description": "Optional total supply override. Defaults to template default."
+      },
+      "include_nft": {
+        "type": "boolean",
+        "description": "Include an ERC721 access pass alongside the ERC20."
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "agent_name",
+      "symbol",
+      "pattern",
+      "total_supply",
+      "decimals",
+      "allocations",
+      "contracts_to_deploy",
+      "fair_launch_defaults",
+      "non_security_checklist",
+      "estimated_deploy_cost_usd",
+      "deploy_cost_assumptions",
+      "risks",
+      "evidence",
+      "generated_at"
+    ],
+    "properties": {
+      "agent_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "symbol": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+      },
+      "pattern": {
+        "type": "string",
+        "enum": [
+          "fair-launch-axiom-style",
+          "staking-loop",
+          "minimal-erc20"
+        ]
+      },
+      "total_supply": {
+        "type": "integer",
+        "minimum": 1000
+      },
+      "decimals": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 18
+      },
+      "allocations": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 12,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bucket",
+            "percent",
+            "vesting",
+            "rationale"
+          ],
+          "properties": {
+            "bucket": {
+              "type": "string",
+              "enum": [
+                "fair-launch-liquidity",
+                "staker-rewards",
+                "agent-treasury",
+                "community-airdrop",
+                "ecosystem-grants",
+                "lp-incentives",
+                "operator-multisig"
+              ]
+            },
+            "percent": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "vesting": {
+              "type": "string",
+              "enum": [
+                "none",
+                "linear-12mo",
+                "linear-24mo",
+                "cliff-6mo-linear-18mo"
+              ]
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 240
+            }
+          }
+        }
+      },
+      "contracts_to_deploy": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 4,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "standard",
+            "openzeppelin_template",
+            "purpose"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "standard": {
+              "type": "string",
+              "enum": [
+                "ERC20",
+                "ERC4626",
+                "ERC721",
+                "ERC20Votes"
+              ]
+            },
+            "openzeppelin_template": {
+              "type": "string",
+              "enum": [
+                "ERC20",
+                "ERC20Burnable",
+                "ERC20Permit",
+                "ERC20Votes",
+                "ERC4626",
+                "ERC721",
+                "ERC721Enumerable",
+                "Ownable"
+              ]
+            },
+            "purpose": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 240
+            }
+          }
+        }
+      },
+      "fair_launch_defaults": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dex",
+          "pair_asset",
+          "initial_lp_percent_of_supply",
+          "lp_lock_months",
+          "anti_sniper_block_delay",
+          "renounce_ownership"
+        ],
+        "properties": {
+          "dex": {
+            "type": "string",
+            "enum": [
+              "uniswap-v3-base",
+              "aerodrome-base"
+            ]
+          },
+          "pair_asset": {
+            "type": "string",
+            "enum": [
+              "WETH",
+              "USDC"
+            ]
+          },
+          "initial_lp_percent_of_supply": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "lp_lock_months": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120
+          },
+          "anti_sniper_block_delay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "renounce_ownership": {
+            "type": "boolean"
+          }
+        }
+      },
+      "non_security_checklist": {
+        "type": "array",
+        "minItems": 6,
+        "maxItems": 6,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "criterion",
+            "status",
+            "note"
+          ],
+          "properties": {
+            "criterion": {
+              "type": "string",
+              "enum": [
+                "no-investment-contract",
+                "no-common-enterprise",
+                "no-profit-expectation-from-others",
+                "utility-on-deploy",
+                "no-revenue-share-promise",
+                "no-pre-sale-or-private-allocation"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "pass",
+                "warn",
+                "fail"
+              ]
+            },
+            "note": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 240
+            }
+          }
+        }
+      },
+      "estimated_deploy_cost_usd": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 10000
+      },
+      "deploy_cost_assumptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base_gas_gwei",
+          "estimated_gas_units",
+          "eth_usd_assumption"
+        ],
+        "properties": {
+          "base_gas_gwei": {
+            "type": "number",
+            "minimum": 0
+          },
+          "estimated_gas_units": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "eth_usd_assumption": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "risks": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 8,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "risk",
+            "severity",
+            "mitigation"
+          ],
+          "properties": {
+            "risk": {
+              "type": "string",
+              "enum": [
+                "sybil-airdrop-farming",
+                "lp-rug-by-deployer",
+                "deployer-key-compromise",
+                "front-running-on-launch",
+                "regulatory-reclassification",
+                "oracle-manipulation"
+              ]
+            },
+            "severity": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            },
+            "mitigation": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 240
+            }
+          }
+        }
+      },
+      "evidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "template_id",
+          "openzeppelin_docs_url",
+          "base_chain_docs_url",
+          "reference_deployment"
+        ],
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "enum": [
+              "fair-launch-axiom-style",
+              "staking-loop",
+              "minimal-erc20"
+            ]
+          },
+          "openzeppelin_docs_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "base_chain_docs_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "reference_deployment": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 128
+          }
+        }
+      },
+      "generated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    }
+  },
+  "verifiability": {
+    "tier": "self-attested",
+    "attester": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "proof": "https://agentic.clawbots.org/.well-known/ai-tool/agent-token-strategy.json"
+  },
+  "owner": {
+    "name": "Axiom",
+    "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+  },
+  "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  "manifestHash": "sha256-1e836a4f78630f042e3ba5ff2cd4819d9986f055dfc5675989d9460335b5279b"
+}

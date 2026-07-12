@@ -22,6 +22,7 @@ import { assertValidDescriptor, validateInput } from "../api/_lib/descriptor.mjs
 import { list as registryList, registry } from "../api/_lib/registry.mjs";
 import { handleMcp } from "../api/_lib/mcp.mjs";
 import { buildPaymentRequired } from "../api/_lib/x402.mjs";
+import { manifestHash } from "./_lib-manifest.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -200,6 +201,29 @@ async function check7_bazaar_self_validates_info() {
   }
 }
 
+async function check8_erc8257_manifests() {
+  const manifestPath = path.join(WELL_KNOWN, "manifest.json");
+  if (!existsSync(manifestPath)) return;
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const ercDir = path.join(PROJECT_ROOT, "public/.well-known/ai-tool");
+
+  for (const tool of manifest.tools) {
+    const file = path.join(ercDir, `${tool.slug}.json`);
+    if (!existsSync(file)) {
+      fail("erc8257-ai-tool", `${tool.slug}: public/.well-known/ai-tool manifest missing`);
+      continue;
+    }
+    const doc = JSON.parse(readFileSync(file, "utf8"));
+    if (doc.schemaVersion !== "erc-8257-tool-manifest/v1") fail("erc8257-ai-tool", `${tool.slug}: schemaVersion drift`);
+    if (doc.metadataURI !== tool.manifestUrl) fail("erc8257-ai-tool", `${tool.slug}: metadataURI is not origin-bound to manifestUrl`);
+    if (!doc.creatorAddress || !doc.endpoint || !doc.payment || !doc.verifiability) fail("erc8257-ai-tool", `${tool.slug}: required manifest fields missing`);
+    if (doc.verifiability?.tier !== "self-attested") fail("erc8257-ai-tool", `${tool.slug}: default verifiability tier must be self-attested`);
+    if (doc.verifiability?.tier === "hardware-attested" && !doc.verifiability?.providerEndpoint) fail("erc8257-ai-tool", `${tool.slug}: hardware attestation needs providerEndpoint`);
+    const { manifestHash: recorded, ...hashable } = doc;
+    if (recorded !== manifestHash(hashable)) fail("erc8257-ai-tool", `${tool.slug}: manifestHash mismatch`);
+  }
+}
+
 async function main() {
   process.stdout.write("running validation...\n");
   await check1_descriptors();
@@ -209,6 +233,7 @@ async function main() {
   await check5_handlers();
   await check6_bazaar_schema_file();
   await check7_bazaar_self_validates_info();
+  await check8_erc8257_manifests();
 
   if (failures.length === 0) {
     process.stdout.write("✓ all checks passed\n");

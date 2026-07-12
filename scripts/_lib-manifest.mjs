@@ -4,9 +4,10 @@
  */
 
 import { AGENTIC_TOOL_DESCRIPTOR_VERSION } from "../api/_lib/descriptor.mjs";
-import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC } from "../api/_lib/x402.mjs";
+import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC, normalizeNetwork } from "../api/_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
 import { buildCodeSamples, buildMcpClientConfig } from "../api/_lib/code-samples.mjs";
+import { createHash } from "node:crypto";
 
 function baseUrl() {
   return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
@@ -18,6 +19,18 @@ function payTo() {
 
 function facilitator() {
   return process.env.X402_FACILITATOR_URL || "https://api.cdp.coinbase.com/platform/v2/x402";
+}
+
+function stableStringify(value) {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function manifestHash(value) {
+  return `sha256-${createHash("sha256").update(stableStringify(value)).digest("hex")}`;
 }
 
 function toolEntry(spec, base) {
@@ -32,7 +45,7 @@ function toolEntry(spec, base) {
     tags: spec.tags || [],
     priceUsd: spec.priceUsd,
     x402: {
-      network: spec.x402.network,
+      network: normalizeNetwork(spec.x402.network),
       asset: spec.x402.asset,
       payTo: spec.x402.payTo,
       maxAmountRequired: dollarsToAtomicUSDC(String(spec.priceUsd)),
@@ -40,7 +53,8 @@ function toolEntry(spec, base) {
     },
     endpoint: `${base}/api/agentic/tools/${spec.slug}`,
     mcpName: spec.slug,
-    manifestUrl: `${base}/.well-known/agentic/tools/${spec.slug}.json`,
+    manifestUrl: `${base}/.well-known/ai-tool/${spec.slug}.json`,
+    legacyManifestUrl: `${base}/.well-known/agentic/tools/${spec.slug}.json`,
     inputSchema: spec.inputSchema,
     outputSchema: spec.outputSchema,
     examples: spec.examples,
@@ -107,4 +121,38 @@ export function buildSingleToolManifest(spec) {
   return toolEntry(spec, base);
 }
 
-export default { buildManifest, buildSingleToolManifest };
+export function buildErc8257ToolManifest(spec) {
+  const base = baseUrl();
+  const body = {
+    schemaVersion: "erc-8257-tool-manifest/v1",
+    slug: spec.slug,
+    name: spec.name,
+    version: spec.version,
+    description: spec.description,
+    creatorAddress: payTo(),
+    metadataURI: `${base}/.well-known/ai-tool/${spec.slug}.json`,
+    endpoint: `${base}/api/agentic/tools/${spec.slug}`,
+    mcpName: spec.slug,
+    payment: {
+      protocol: "x402",
+      version: 2,
+      network: normalizeNetwork(spec.x402.network),
+      asset: spec.x402.asset,
+      payTo: spec.x402.payTo,
+      maxAmountRequired: dollarsToAtomicUSDC(String(spec.priceUsd)),
+      maxTimeoutSeconds: spec.x402.maxTimeoutSeconds,
+    },
+    inputSchema: spec.inputSchema,
+    outputSchema: spec.outputSchema,
+    verifiability: {
+      tier: "self-attested",
+      attester: payTo(),
+      proof: `${base}/.well-known/ai-tool/${spec.slug}.json`,
+    },
+    owner: spec.owner,
+    supportUrl: spec.supportUrl,
+  };
+  return { ...body, manifestHash: manifestHash(body) };
+}
+
+export default { buildManifest, buildSingleToolManifest, buildErc8257ToolManifest, manifestHash };

@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "erc-8257-tool-manifest/v1",
+  "slug": "polymarket-odds",
+  "name": "Polymarket Odds",
+  "version": "1.0.0",
+  "description": "Fetch live prediction market odds from Polymarket. Returns current probabilities, volume, liquidity, and resolution status for any active or resolved market. Accepts a market slug or keyword search term. $0.01/call.",
+  "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/polymarket-odds.json",
+  "endpoint": "https://agentic.clawbots.org/api/agentic/tools/polymarket-odds",
+  "mcpName": "polymarket-odds",
+  "payment": {
+    "protocol": "x402",
+    "version": 2,
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "payTo": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "maxAmountRequired": "10000",
+    "maxTimeoutSeconds": 60
+  },
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "question"
+    ],
+    "properties": {
+      "question": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Polymarket market slug (e.g. 'will-trump-win-2024') or keyword search term"
+      }
+    }
+  },
+  "outputSchema": {
+    "type": "object",
+    "required": [
+      "question",
+      "outcomes",
+      "volume_usd",
+      "liquidity_usd",
+      "end_date",
+      "resolved",
+      "fetched_at"
+    ],
+    "properties": {
+      "question": {
+        "type": "string"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "outcomes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "probability": {
+              "type": "number"
+            },
+            "price": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "volume_usd": {
+        "type": "number"
+      },
+      "liquidity_usd": {
+        "type": "number"
+      },
+      "end_date": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "resolved": {
+        "type": "boolean"
+      },
+      "resolution_value": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "market_url": {
+        "type": "string"
+      },
+      "fetched_at": {
+        "type": "string"
+      }
+    }
+  },
+  "verifiability": {
+    "tier": "self-attested",
+    "attester": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "proof": "https://agentic.clawbots.org/.well-known/ai-tool/polymarket-odds.json"
+  },
+  "owner": {
+    "name": "Axiom",
+    "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+  },
+  "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  "manifestHash": "sha256-1a460f08d8d91bca276ee9ceb406b683b5a620ffdd1936090cbc830fc2b8cb8a"
+}

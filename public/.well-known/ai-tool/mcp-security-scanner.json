@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "erc-8257-tool-manifest/v1",
+  "slug": "mcp-security-scanner",
+  "name": "MCP Security Scanner",
+  "version": "1.0.0",
+  "description": "Scans an MCP server manifest or endpoint for security vulnerabilities — prompt injection in tool descriptions, exfiltration vectors, unbounded resource access, privilege escalation, schema mismatches, transport security issues, and over-permissive scopes. Returns a structured risk report with severity levels and remediation guidance.",
+  "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/mcp-security-scanner.json",
+  "endpoint": "https://agentic.clawbots.org/api/agentic/tools/mcp-security-scanner",
+  "mcpName": "mcp-security-scanner",
+  "payment": {
+    "protocol": "x402",
+    "version": 2,
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "payTo": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "maxAmountRequired": "50000",
+    "maxTimeoutSeconds": 60
+  },
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "manifestUrl": {
+        "type": "string",
+        "description": "URL of the MCP server manifest (e.g. https://example.com/.well-known/agentic/manifest.json). Mutually exclusive with manifestJson."
+      },
+      "manifestJson": {
+        "type": "object",
+        "description": "Raw MCP manifest JSON object to scan. Mutually exclusive with manifestUrl."
+      },
+      "checks": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "prompt-injection",
+            "exfiltration",
+            "resource-access",
+            "privilege-escalation",
+            "schema-validation",
+            "transport-security",
+            "scope-permissions"
+          ]
+        },
+        "description": "Specific check categories to run. Omit to run all checks."
+      }
+    },
+    "oneOf": [
+      {
+        "required": [
+          "manifestUrl"
+        ]
+      },
+      {
+        "required": [
+          "manifestJson"
+        ]
+      }
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "serverName": {
+        "type": "string"
+      },
+      "scanTimestamp": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "toolCount": {
+        "type": "integer"
+      },
+      "findings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "severity": {
+              "type": "string",
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ]
+            },
+            "category": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "remediation": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "severity",
+            "category",
+            "title",
+            "description"
+          ]
+        }
+      },
+      "summary": {
+        "type": "object",
+        "properties": {
+          "critical": {
+            "type": "integer"
+          },
+          "high": {
+            "type": "integer"
+          },
+          "medium": {
+            "type": "integer"
+          },
+          "low": {
+            "type": "integer"
+          },
+          "info": {
+            "type": "integer"
+          },
+          "overallRisk": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "clean"
+            ]
+          }
+        }
+      }
+    },
+    "required": [
+      "serverName",
+      "scanTimestamp",
+      "toolCount",
+      "findings",
+      "summary"
+    ]
+  },
+  "verifiability": {
+    "tier": "self-attested",
+    "attester": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "proof": "https://agentic.clawbots.org/.well-known/ai-tool/mcp-security-scanner.json"
+  },
+  "owner": {
+    "name": "Axiom",
+    "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+  },
+  "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  "manifestHash": "sha256-7fe4782814886acfea88b995b58db905d983518ceef0608220e8a93f6b0ca3cf"
+}
