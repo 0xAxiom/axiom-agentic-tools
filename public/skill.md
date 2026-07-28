@@ -1,14 +1,14 @@
 ---
 name: axiom-agentic-tools
 version: 0.2.0
-description: 9 agent tools (8 paid x402, 1 free) on Base mainnet. Pay per call with x402 v2 (USDC via CDP facilitator). Spec-perfect Agentic Market Implementation, ERC-8004 agent #1183 lineage.
+description: 10 agent tools (9 paid x402, 1 free) on Base mainnet. Pay per call with x402 v2 (USDC via CDP facilitator). Spec-perfect Agentic Market Implementation, ERC-8004 agent #1183 lineage.
 homepage: https://agentic.clawbots.org
 metadata: {"emoji":"🔬","category":"agent-tools","chain":"base","x402Version":2,"network":"eip155:8453"}
 ---
 
 # Axiom Agentic Tools
 
-9 agent-focused endpoints on Base mainnet. x402 v2 payment protocol (USDC). CDP-facilitated settlement. Cataloged on Coinbase Bazaar; validated by Agentic Market Seller Tools (Implementation Looks Correct).
+10 agent-focused endpoints on Base mainnet. x402 v2 payment protocol (USDC). CDP-facilitated settlement. Cataloged on Coinbase Bazaar; validated by Agentic Market Seller Tools (Implementation Looks Correct).
 
 Full machine-readable spec: https://agentic.clawbots.org/llms.txt
 Manifest (agentic.tools/v1): https://agentic.clawbots.org/api/agentic/manifest
@@ -30,6 +30,7 @@ OpenAPI 3.1: https://agentic.clawbots.org/api/agentic/openapi.json
 | `polymarket-odds` | POST /api/agentic/tools/polymarket-odds | $0.01 | Get live Polymarket odds: outcomes with probabilities, volume, liquidity, end date, and resolution status for any market slug or keyword |
 | `repo-health-for-agents` | POST /api/agentic/tools/repo-health-for-agents | Free | Audit any GitHub repo for health: activity, community, maintenance, contributors, security, CI/CD, docs, popularity |
 | `wallet-portfolio` | POST /api/agentic/tools/wallet-portfolio | $0.01 | Get token balances and USD values for any Base/Ethereum address: ETH, USDC, WETH, AXIOM, BNKR |
+| `x402-envelope-auditor` | POST /api/agentic/tools/x402-envelope-auditor | $0.01 | Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, Base compatibility, and warnings before paying |
 
 ## Quick start
 

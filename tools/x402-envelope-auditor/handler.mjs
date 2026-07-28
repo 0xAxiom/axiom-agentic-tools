@@ -1,0 +1,163 @@
+/**
+ * x402-envelope-auditor handler
+ *
+ * Deterministic parser for x402 PaymentRequired envelopes. It does not pay,
+ * sign, fetch, or follow URLs. It only normalizes caller-provided evidence so
+ * an agent can decide whether a paid call is structurally safe.
+ */
+
+import { AgenticToolError } from "../../api/_lib/errors.mjs";
+
+const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
+const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+
+function parseMaybeJson(value) {
+  if (value == null || typeof value !== "string") return value ?? null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try { return JSON.parse(trimmed); } catch {}
+  try {
+    const decoded = Buffer.from(trimmed, "base64").toString("utf8");
+    return JSON.parse(decoded);
+  } catch {}
+  return trimmed;
+}
+
+function headerEntries(headers) {
+  if (!headers || typeof headers !== "object" || Array.isArray(headers)) return [];
+  return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
+}
+
+function collectCandidates(envelope, headers) {
+  const sources = [];
+  const parsedEnvelope = parseMaybeJson(envelope);
+  const headerObjects = [];
+
+  for (const [name, value] of headerEntries(headers)) {
+    if (["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment")) {
+      headerObjects.push({ name, parsed: parseMaybeJson(value) });
+    }
+  }
+
+  const candidates = [];
+  function add(label, value) {
+    if (value == null) return;
+    sources.push(label);
+    candidates.push({ label, value });
+  }
+
+  add("envelope", parsedEnvelope);
+  if (parsedEnvelope && typeof parsedEnvelope === "object") {
+    add("envelope.accepts", parsedEnvelope.accepts);
+    add("envelope.paymentRequirements", parsedEnvelope.paymentRequirements);
+    add("envelope.requirements", parsedEnvelope.requirements);
+    add("envelope.x402.paymentRequirements", parsedEnvelope.x402?.paymentRequirements);
+  }
+  for (const h of headerObjects) {
+    add(`headers.${h.name}`, h.parsed);
+    if (h.parsed && typeof h.parsed === "object") {
+      add(`headers.${h.name}.accepts`, h.parsed.accepts);
+      add(`headers.${h.name}.paymentRequirements`, h.parsed.paymentRequirements);
+    }
+  }
+
+  return { candidates, sources: [...new Set(sources)], parsedEnvelope };
+}
+
+function firstRequirementArray(candidates) {
+  for (const c of candidates) {
+    if (Array.isArray(c.value)) return c.value;
+    if (c.value && typeof c.value === "object" && Array.isArray(c.value.accepts)) return c.value.accepts;
+    if (c.value && typeof c.value === "object" && Array.isArray(c.value.paymentRequirements)) return c.value.paymentRequirements;
+  }
+  return [];
+}
+
+function atomicUsdcToDecimal(amount) {
+  if (amount == null) return null;
+  const s = String(amount);
+  if (!/^\d+$/.test(s)) return null;
+  try {
+    return Number((Number(BigInt(s)) / 1_000_000).toFixed(6));
+  } catch {
+    return null;
+  }
+}
+
+function normalizeRequirement(req) {
+  if (!req || typeof req !== "object" || Array.isArray(req)) return null;
+  const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
+  const network = req.network ?? req.chain ?? null;
+  const asset = req.asset ?? req.token ?? null;
+  const scheme = req.scheme ?? req.type ?? null;
+  return {
+    scheme: scheme == null ? null : String(scheme),
+    network: network == null ? null : String(network),
+    asset: asset == null ? null : String(asset),
+    payTo: req.payTo ?? req.recipient ?? null,
+    maxAmountRequired: rawAmount == null ? null : String(rawAmount),
+    usdc: atomicUsdcToDecimal(rawAmount),
+    resource: req.resource ?? null,
+    description: req.description ?? null,
+    rawKeys: Object.keys(req).sort(),
+  };
+}
+
+function unique(values) {
+  return [...new Set(values.filter(v => v != null && v !== "").map(String))];
+}
+
+export async function handler({ input }) {
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
+  if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
+
+  const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
+  const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
+  const networks = unique(requirements.map(r => r.network));
+  const schemes = unique(requirements.map(r => r.scheme));
+  const payTo = unique(requirements.map(r => r.payTo));
+  const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
+  const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
+
+  const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
+  const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
+  const baseCompatible = requirements.length > 0 && requirements.some(r => {
+    const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
+    const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
+    return networkOk && assetOk;
+  });
+
+  const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc)
+    ? cheapestUsdc != null && cheapestUsdc <= maxUsdc
+    : null;
+
+  const warnings = [];
+  if (requirements.length === 0) warnings.push("no payment requirements found");
+  if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
+  if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
+  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
+  if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
+  if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+
+  return {
+    ok: requirements.length > 0 && baseCompatible && withinBudget !== false,
+    requirementCount: requirements.length,
+    networks,
+    schemes,
+    payTo,
+    cheapestUsdc,
+    mostExpensiveUsdc,
+    baseCompatible,
+    withinBudget,
+    requirements,
+    warnings,
+    evidence: {
+      sources,
+      headerNames: headerEntries(headers).map(([name]) => name),
+      parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+    },
+  };
+}
+
+export default handler;

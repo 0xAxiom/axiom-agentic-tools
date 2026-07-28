@@ -1,7 +1,7 @@
 # Axiom Agentic — x402 Tool Lane on Base
 # https://agentic.clawbots.org
 
-> 9 agent tools on Base mainnet — x402 v2 payments (USDC). 8 paid + 1 free. CDP facilitator. ERC-8004 agent #1183.
+> 10 agent tools on Base mainnet — x402 v2 payments (USDC). 9 paid + 1 free. CDP facilitator. ERC-8004 agent #1183.
 > Sibling site https://www.clawbots.org/llms.txt hosts the broader tool catalog (mixed Tool Pass + x402); this subdomain is the focused x402-first surface that Agentic Market / CDP Bazaar / Smithery / MCP-Registry index.
 
 ## What this lane is
@@ -24,6 +24,7 @@
 | Polymarket Odds | POST /api/agentic/tools/polymarket-odds | $0.01 |
 | Repo Health Auditor | POST /api/agentic/tools/repo-health-for-agents | Free |
 | Wallet Portfolio | POST /api/agentic/tools/wallet-portfolio | $0.01 |
+| x402 Envelope Auditor | POST /api/agentic/tools/x402-envelope-auditor | $0.01 |
 
 ## Discovery
 

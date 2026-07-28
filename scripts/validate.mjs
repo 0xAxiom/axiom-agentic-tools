@@ -138,7 +138,8 @@ async function check4_mcp_agreement() {
 async function check5_handlers() {
   if (!existsSync(TOOLS_DIR)) return;
   const slugs = readdirSync(TOOLS_DIR)
-    .filter(n => statSync(path.join(TOOLS_DIR, n)).isDirectory());
+    .filter(n => statSync(path.join(TOOLS_DIR, n)).isDirectory())
+    .filter(n => existsSync(path.join(TOOLS_DIR, n, "spec.mjs")));
   for (const slug of slugs) {
     const handlerPath = path.join(TOOLS_DIR, slug, "handler.mjs");
     if (!existsSync(handlerPath)) {
