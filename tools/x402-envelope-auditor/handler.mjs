@@ -122,14 +122,20 @@ export async function handler({ input }) {
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
-  const baseCompatible = requirements.length > 0 && requirements.some(r => {
+  const compatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
     return networkOk && assetOk;
+  }).sort((a, b) => {
+    const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
+    const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
+    return aPrice - bPrice;
   });
+  const cheapestCompatible = compatibleRequirements[0] || null;
+  const baseCompatible = compatibleRequirements.length > 0;
 
   const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc)
-    ? cheapestUsdc != null && cheapestUsdc <= maxUsdc
+    ? cheapestCompatible?.usdc != null && cheapestCompatible.usdc <= maxUsdc
     : null;
 
   const warnings = [];
@@ -140,14 +146,20 @@ export async function handler({ input }) {
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
 
+  let decision = "deny";
+  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
+  else if (baseCompatible) decision = "review";
+
   return {
-    ok: requirements.length > 0 && baseCompatible && withinBudget !== false,
+    ok: decision === "allow",
+    decision,
     requirementCount: requirements.length,
     networks,
     schemes,
     payTo,
     cheapestUsdc,
     mostExpensiveUsdc,
+    cheapestCompatible,
     baseCompatible,
     withinBudget,
     requirements,

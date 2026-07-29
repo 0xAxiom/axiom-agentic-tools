@@ -4,9 +4,9 @@ export const spec = {
   version: "1.0.0",
   category: "agent-builder-tooling",
   description:
-    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, facilitator hints, and fail-closed warnings for malformed or non-Base quotes. $0.01/call.",
+    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, facilitator hints, and fail-closed warnings for malformed or non-Base quotes. $0.01/call.",
   agentReadableSummary:
-    "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, Base compatibility, and warnings before paying.",
+    "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, cheapest compatible Base-USDC quote, spend decision, and warnings before paying.",
   priceUsd: 0.01,
   x402: {
     network: "base",
@@ -46,15 +46,17 @@ export const spec = {
   },
   outputSchema: {
     type: "object",
-    required: ["ok", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "baseCompatible", "withinBudget", "requirements", "warnings", "evidence"],
+    required: ["ok", "decision", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "cheapestCompatible", "baseCompatible", "withinBudget", "requirements", "warnings", "evidence"],
     properties: {
       ok: { type: "boolean" },
+      decision: { type: "string", enum: ["allow", "review", "deny"] },
       requirementCount: { type: "integer" },
       networks: { type: "array", items: { type: "string" } },
       schemes: { type: "array", items: { type: "string" } },
       payTo: { type: "array", items: { type: "string" } },
       cheapestUsdc: { type: ["number", "null"] },
       mostExpensiveUsdc: { type: ["number", "null"] },
+      cheapestCompatible: { type: ["object", "null"] },
       baseCompatible: { type: "boolean" },
       withinBudget: { type: ["boolean", "null"] },
       requirements: { type: "array", items: { type: "object" } },
@@ -96,12 +98,14 @@ export const spec = {
       },
       output: {
         ok: true,
+        decision: "allow",
         requirementCount: 1,
         networks: ["eip155:8453"],
         schemes: ["exact"],
         payTo: ["0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"],
         cheapestUsdc: 0.01,
         mostExpensiveUsdc: 0.01,
+        cheapestCompatible: { network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 },
         baseCompatible: true,
         withinBudget: true,
         requirements: [{ network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 }],
