@@ -107,6 +107,33 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
+function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, requirements }) {
+  const reasons = [];
+  if (requirements.length === 0) reasons.push("no x402 payment requirements were found");
+  if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
+  if (withinBudget === false) reasons.push("cheapest compatible requirement exceeds the caller budget");
+  if (payTo.length === 0 && requirements.length > 0) reasons.push("no payTo recipient was present");
+  if (payTo.length > 1) reasons.push("multiple payTo recipients were present");
+
+  const nextStep = decision === "allow"
+    ? "safe_to_prepare_payment_outside_this_tool"
+    : decision === "review"
+      ? "human_or_policy_review_before_payment"
+      : "do_not_pay";
+
+  const spendCeilingDeltaUsdc = typeof maxUsdc === "number" && Number.isFinite(maxUsdc) && cheapestCompatible?.usdc != null
+    ? Number((maxUsdc - cheapestCompatible.usdc).toFixed(6))
+    : null;
+
+  return {
+    nextStep,
+    reason: reasons[0] || "cheapest compatible Base USDC quote is within policy budget",
+    reasons,
+    spendCeilingDeltaUsdc,
+    recipientCount: payTo.length,
+  };
+}
+
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
@@ -150,9 +177,12 @@ export async function handler({ input }) {
   if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
   else if (baseCompatible) decision = "review";
 
+  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, requirements });
+
   return {
     ok: decision === "allow",
     decision,
+    recommendation,
     requirementCount: requirements.length,
     networks,
     schemes,

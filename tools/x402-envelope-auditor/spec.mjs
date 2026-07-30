@@ -4,9 +4,9 @@ export const spec = {
   version: "1.0.0",
   category: "agent-builder-tooling",
   description:
-    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, facilitator hints, and fail-closed warnings for malformed or non-Base quotes. $0.01/call.",
+    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, a next-step recommendation, facilitator hints, and fail-closed warnings for malformed or non-Base quotes. $0.01/call.",
   agentReadableSummary:
-    "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, cheapest compatible Base-USDC quote, spend decision, and warnings before paying.",
+    "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, cheapest compatible Base-USDC quote, spend decision, recommended next step, and warnings before paying.",
   priceUsd: 0.01,
   x402: {
     network: "base",
@@ -50,6 +50,16 @@ export const spec = {
     properties: {
       ok: { type: "boolean" },
       decision: { type: "string", enum: ["allow", "review", "deny"] },
+      recommendation: {
+        type: "object",
+        properties: {
+          nextStep: { type: "string", enum: ["safe_to_prepare_payment_outside_this_tool", "human_or_policy_review_before_payment", "do_not_pay"] },
+          reason: { type: "string" },
+          reasons: { type: "array", items: { type: "string" } },
+          spendCeilingDeltaUsdc: { type: ["number", "null"] },
+          recipientCount: { type: "integer" },
+        },
+      },
       requirementCount: { type: "integer" },
       networks: { type: "array", items: { type: "string" } },
       schemes: { type: "array", items: { type: "string" } },
@@ -99,6 +109,13 @@ export const spec = {
       output: {
         ok: true,
         decision: "allow",
+        recommendation: {
+          nextStep: "safe_to_prepare_payment_outside_this_tool",
+          reason: "cheapest compatible Base USDC quote is within policy budget",
+          reasons: [],
+          spendCeilingDeltaUsdc: 0.04,
+          recipientCount: 1,
+        },
         requirementCount: 1,
         networks: ["eip155:8453"],
         schemes: ["exact"],
