@@ -42,6 +42,10 @@
         "default": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         "description": "Expected USDC asset address on Base."
       },
+      "expectedPayTo": {
+        "type": "string",
+        "description": "Optional expected recipient address. When set, compatible quotes must pay this recipient exactly."
+      },
       "maxUsdc": {
         "type": "number",
         "minimum": 0,
@@ -188,5 +192,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-f86dc85d12a181687592e3a73029f738b17791524d914df8e57a3d000204af78"
+  "manifestHash": "sha256-ecfabfaa980c0da42974d58f6ea7e268278ace7eb95e47d5bd50a549f97f9539"
 }

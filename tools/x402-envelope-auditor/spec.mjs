@@ -36,6 +36,10 @@ export const spec = {
         default: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         description: "Expected USDC asset address on Base.",
       },
+      expectedPayTo: {
+        type: "string",
+        description: "Optional expected recipient address. When set, compatible quotes must pay this recipient exactly.",
+      },
       maxUsdc: {
         type: "number",
         minimum: 0,
@@ -127,7 +131,7 @@ export const spec = {
         withinBudget: true,
         requirements: [{ network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 }],
         warnings: [],
-        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true },
+        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true, expectedPayTo: null },
       },
     },
   ],

@@ -107,13 +107,14 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
-function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, requirements }) {
+function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo, requirements }) {
   const reasons = [];
   if (requirements.length === 0) reasons.push("no x402 payment requirements were found");
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
   if (withinBudget === false) reasons.push("cheapest compatible requirement exceeds the caller budget");
   if (payTo.length === 0 && requirements.length > 0) reasons.push("no payTo recipient was present");
   if (payTo.length > 1) reasons.push("multiple payTo recipients were present");
+  if (expectedPayTo && !payTo.some(p => p.toLowerCase() === expectedPayTo)) reasons.push("no payTo recipient matches expectedPayTo");
 
   const nextStep = decision === "allow"
     ? "safe_to_prepare_payment_outside_this_tool"
@@ -135,7 +136,7 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, maxUsdc } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
@@ -149,20 +150,25 @@ export async function handler({ input }) {
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
-  const compatibleRequirements = requirements.filter(r => {
+  const expectedPayToNorm = expectedPayTo ? String(expectedPayTo).toLowerCase() : null;
+  const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
     return networkOk && assetOk;
+  });
+  const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => {
+    const payToOk = !expectedPayToNorm || String(r.payTo || "").toLowerCase() === expectedPayToNorm;
+    return payToOk;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
     return aPrice - bPrice;
   });
   const cheapestCompatible = compatibleRequirements[0] || null;
-  const baseCompatible = compatibleRequirements.length > 0;
+  const baseCompatible = networkAssetCompatibleRequirements.length > 0;
 
-  const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc)
-    ? cheapestCompatible?.usdc != null && cheapestCompatible.usdc <= maxUsdc
+  const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc) && cheapestCompatible?.usdc != null
+    ? cheapestCompatible.usdc <= maxUsdc
     : null;
 
   const warnings = [];
@@ -170,14 +176,15 @@ export async function handler({ input }) {
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
+  if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
 
   let decision = "deny";
-  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
-  else if (baseCompatible) decision = "review";
+  if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
+  else if (compatibleRequirements.length > 0) decision = "review";
 
-  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, requirements });
+  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements });
 
   return {
     ok: decision === "allow",
@@ -198,6 +205,7 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      expectedPayTo: expectedPayToNorm,
     },
   };
 }
