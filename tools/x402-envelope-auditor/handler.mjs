@@ -10,6 +10,7 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const NEAR_EXPIRY_MS = 60_000;
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -84,12 +85,30 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function parseExpiryMs(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value > 10_000_000_000 ? value : value * 1000;
+  }
+  const s = String(value).trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n > 10_000_000_000 ? n : n * 1000;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
   const network = req.network ?? req.chain ?? null;
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
+  const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const expiresAtMs = parseExpiryMs(expiresAt);
+  const nowMs = Date.now();
   return {
     scheme: scheme == null ? null : String(scheme),
     network: network == null ? null : String(network),
@@ -99,6 +118,10 @@ function normalizeRequirement(req) {
     usdc: atomicUsdcToDecimal(rawAmount),
     resource: req.resource ?? null,
     description: req.description ?? null,
+    expiresAt: expiresAt == null ? null : String(expiresAt),
+    expiresAtMs,
+    expired: expiresAtMs == null ? null : expiresAtMs <= nowMs,
+    expiresInSeconds: expiresAtMs == null ? null : Math.floor((expiresAtMs - nowMs) / 1000),
     rawKeys: Object.keys(req).sort(),
   };
 }
@@ -115,6 +138,8 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
   if (payTo.length === 0 && requirements.length > 0) reasons.push("no payTo recipient was present");
   if (payTo.length > 1) reasons.push("multiple payTo recipients were present");
   if (expectedPayTo && !payTo.some(p => p.toLowerCase() === expectedPayTo)) reasons.push("no payTo recipient matches expectedPayTo");
+  if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
 
   const nextStep = decision === "allow"
     ? "safe_to_prepare_payment_outside_this_tool"
@@ -158,7 +183,7 @@ export async function handler({ input }) {
   });
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => {
     const payToOk = !expectedPayToNorm || String(r.payTo || "").toLowerCase() === expectedPayToNorm;
-    return payToOk;
+    return payToOk && r.expired !== true;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -179,9 +204,12 @@ export async function handler({ input }) {
   if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
+  if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
 
   let decision = "deny";
-  if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
+  if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null && cheapestCompatible.expired !== true) decision = "allow";
   else if (compatibleRequirements.length > 0) decision = "review";
 
   const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements });
