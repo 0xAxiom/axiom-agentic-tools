@@ -6,6 +6,7 @@
  * an agent can decide whether a paid call is structurally safe.
  */
 
+import { createHash } from "node:crypto";
 import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
@@ -85,6 +86,27 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function quoteFingerprint(req) {
+  const stable = {
+    scheme: req.scheme ?? null,
+    network: req.network ?? null,
+    asset: req.asset ? String(req.asset).toLowerCase() : null,
+    payTo: req.payTo ? String(req.payTo).toLowerCase() : null,
+    maxAmountRequired: req.maxAmountRequired ?? null,
+    resource: req.resource ?? null,
+    expiresAt: req.expiresAt ?? null,
+  };
+  return `sha256:${createHash("sha256").update(canonicalJson(stable)).digest("hex")}`;
+}
+
 function parseExpiryMs(value) {
   if (value == null || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value)) {
@@ -109,7 +131,7 @@ function normalizeRequirement(req) {
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
   const expiresAtMs = parseExpiryMs(expiresAt);
   const nowMs = Date.now();
-  return {
+  const normalized = {
     scheme: scheme == null ? null : String(scheme),
     network: network == null ? null : String(network),
     asset: asset == null ? null : String(asset),
@@ -124,6 +146,7 @@ function normalizeRequirement(req) {
     expiresInSeconds: expiresAtMs == null ? null : Math.floor((expiresAtMs - nowMs) / 1000),
     rawKeys: Object.keys(req).sort(),
   };
+  return { ...normalized, quoteFingerprint: quoteFingerprint(normalized) };
 }
 
 function unique(values) {
@@ -157,6 +180,7 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
     reasons,
     spendCeilingDeltaUsdc,
     recipientCount: payTo.length,
+    selectedQuoteFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
   };
 }
 

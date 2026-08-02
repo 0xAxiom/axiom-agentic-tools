@@ -3,7 +3,7 @@
   "slug": "x402-envelope-auditor",
   "name": "x402 Envelope Auditor",
   "version": "1.0.0",
-  "description": "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, expiry freshness, the cheapest compatible non-expired Base-USDC requirement, a deterministic allow/review/deny decision, a next-step recommendation, facilitator hints, and fail-closed warnings for malformed, expired, or non-Base quotes. $0.01/call.",
+  "description": "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, expiry freshness, deterministic quote fingerprints for receipt logging, the cheapest compatible non-expired Base-USDC requirement, a deterministic allow/review/deny decision, a next-step recommendation, facilitator hints, and fail-closed warnings for malformed, expired, or non-Base quotes. $0.01/call.",
   "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/x402-envelope-auditor.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
@@ -192,5 +192,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-0b8f0fe2e709cc43013280559f340a0c18df5de6c5c3749db259704f7a1bfb4c"
+  "manifestHash": "sha256-94e064f5dc95d8c4bb957e040d13ebbc1776a261216801c1c572b34490e1220d"
 }
