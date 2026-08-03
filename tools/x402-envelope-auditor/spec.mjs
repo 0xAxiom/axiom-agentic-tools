@@ -45,6 +45,11 @@ export const spec = {
         minimum: 0,
         description: "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it.",
       },
+      requireSingleRecipient: {
+        type: "boolean",
+        default: true,
+        description: "When true, mixed-recipient quote sets are denied until a caller/operator reviews recipient drift.",
+      },
     },
     required: ["envelope"],
   },

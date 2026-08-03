@@ -153,13 +153,14 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
-function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo, requirements }) {
+function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo, requirements, requireSingleRecipient }) {
   const reasons = [];
   if (requirements.length === 0) reasons.push("no x402 payment requirements were found");
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
   if (withinBudget === false) reasons.push("cheapest compatible requirement exceeds the caller budget");
   if (payTo.length === 0 && requirements.length > 0) reasons.push("no payTo recipient was present");
   if (payTo.length > 1) reasons.push("multiple payTo recipients were present");
+  if (requireSingleRecipient && payTo.length > 1) reasons.push("requireSingleRecipient blocked a mixed-recipient quote set");
   if (expectedPayTo && !payTo.some(p => p.toLowerCase() === expectedPayTo)) reasons.push("no payTo recipient matches expectedPayTo");
   if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
@@ -181,11 +182,12 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
     spendCeilingDeltaUsdc,
     recipientCount: payTo.length,
     selectedQuoteFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
+    requireSingleRecipient,
   };
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, maxUsdc, requireSingleRecipient = true } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
@@ -205,9 +207,10 @@ export async function handler({ input }) {
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
     return networkOk && assetOk;
   });
+  const mixedRecipientBlocked = requireSingleRecipient && payTo.length > 1;
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => {
     const payToOk = !expectedPayToNorm || String(r.payTo || "").toLowerCase() === expectedPayToNorm;
-    return payToOk && r.expired !== true;
+    return payToOk && r.expired !== true && !mixedRecipientBlocked;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -228,6 +231,7 @@ export async function handler({ input }) {
   if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (mixedRecipientBlocked) warnings.push("multiple payTo recipients require review before selecting a quote");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
@@ -236,7 +240,7 @@ export async function handler({ input }) {
   if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null && cheapestCompatible.expired !== true) decision = "allow";
   else if (compatibleRequirements.length > 0) decision = "review";
 
-  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements });
+  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements, requireSingleRecipient });
 
   return {
     ok: decision === "allow",
@@ -258,6 +262,7 @@ export async function handler({ input }) {
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
+      requireSingleRecipient,
     },
   };
 }

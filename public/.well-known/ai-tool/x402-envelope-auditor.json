@@ -50,6 +50,11 @@
         "type": "number",
         "minimum": 0,
         "description": "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it."
+      },
+      "requireSingleRecipient": {
+        "type": "boolean",
+        "default": true,
+        "description": "When true, mixed-recipient quote sets are denied until a caller/operator reviews recipient drift."
       }
     },
     "required": [
@@ -192,5 +197,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-94e064f5dc95d8c4bb957e040d13ebbc1776a261216801c1c572b34490e1220d"
+  "manifestHash": "sha256-ccbade4797fb82a65af380ec226f52c793797486ee4440255077501eb4efbb96"
 }
