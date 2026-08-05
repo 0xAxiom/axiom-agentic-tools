@@ -122,6 +122,15 @@ function parseExpiryMs(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+function hostnameFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
@@ -139,6 +148,7 @@ function normalizeRequirement(req) {
     maxAmountRequired: rawAmount == null ? null : String(rawAmount),
     usdc: atomicUsdcToDecimal(rawAmount),
     resource: req.resource ?? null,
+    resourceHost: hostnameFromResource(req.resource),
     description: req.description ?? null,
     expiresAt: expiresAt == null ? null : String(expiresAt),
     expiresAtMs,
@@ -187,7 +197,7 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, maxUsdc, requireSingleRecipient = true } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, expectedResourceHost, maxUsdc, requireSingleRecipient = true } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
@@ -202,6 +212,7 @@ export async function handler({ input }) {
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedPayToNorm = expectedPayTo ? String(expectedPayTo).toLowerCase() : null;
+  const expectedResourceHostNorm = expectedResourceHost ? String(expectedResourceHost).toLowerCase() : null;
   const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
@@ -210,7 +221,8 @@ export async function handler({ input }) {
   const mixedRecipientBlocked = requireSingleRecipient && payTo.length > 1;
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => {
     const payToOk = !expectedPayToNorm || String(r.payTo || "").toLowerCase() === expectedPayToNorm;
-    return payToOk && r.expired !== true && !mixedRecipientBlocked;
+    const resourceHostOk = !expectedResourceHostNorm || r.resourceHost === expectedResourceHostNorm;
+    return payToOk && resourceHostOk && r.expired !== true && !mixedRecipientBlocked;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -229,6 +241,8 @@ export async function handler({ input }) {
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
   if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
+  if (expectedResourceHostNorm && !requirements.some(r => r.resourceHost === expectedResourceHostNorm)) warnings.push("no requirement resource host matches expectedResourceHost");
+  if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (mixedRecipientBlocked) warnings.push("multiple payTo recipients require review before selecting a quote");
@@ -262,6 +276,7 @@ export async function handler({ input }) {
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
+      expectedResourceHost: expectedResourceHostNorm,
       requireSingleRecipient,
     },
   };

@@ -4,7 +4,7 @@ export const spec = {
   version: "1.0.0",
   category: "agent-builder-tooling",
   description:
-    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, expiry freshness, deterministic quote fingerprints for receipt logging, the cheapest compatible non-expired Base-USDC requirement, a deterministic allow/review/deny decision, a next-step recommendation, facilitator hints, and fail-closed warnings for malformed, expired, or non-Base quotes. $0.01/call.",
+    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, resource-host binding, expiry freshness, deterministic quote fingerprints for receipt logging, the cheapest compatible non-expired Base-USDC requirement, a deterministic allow/review/deny decision, a next-step recommendation, facilitator hints, and fail-closed warnings for malformed, expired, wrong-host, or non-Base quotes. $0.01/call.",
   agentReadableSummary:
     "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, deterministic quote fingerprints, cheapest compatible Base-USDC quote, spend decision, recommended next step, and warnings before paying.",
   priceUsd: 0.01,
@@ -39,6 +39,10 @@ export const spec = {
       expectedPayTo: {
         type: "string",
         description: "Optional expected recipient address. When set, compatible quotes must pay this recipient exactly.",
+      },
+      expectedResourceHost: {
+        type: "string",
+        description: "Optional expected hostname for requirement.resource. When set, compatible quotes must bind to this host exactly.",
       },
       maxUsdc: {
         type: "number",
@@ -110,10 +114,12 @@ export const spec = {
             network: "eip155:8453",
             asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
             payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+            resource: "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
             maxAmountRequired: "10000",
           }],
         },
         maxUsdc: 0.05,
+        expectedResourceHost: "agentic.clawbots.org",
       },
       output: {
         ok: true,
