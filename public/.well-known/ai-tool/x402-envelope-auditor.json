@@ -3,7 +3,7 @@
   "slug": "x402-envelope-auditor",
   "name": "x402 Envelope Auditor",
   "version": "1.0.0",
-  "description": "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, facilitator hints, and fail-closed warnings for malformed or non-Base quotes. $0.01/call.",
+  "description": "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, resource-host binding, expiry freshness, deterministic quote fingerprints for receipt logging, the cheapest compatible non-expired Base-USDC requirement, a deterministic allow/review/deny decision, a next-step recommendation, facilitator hints, and fail-closed warnings for malformed, expired, wrong-host, or non-Base quotes. $0.01/call.",
   "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/x402-envelope-auditor.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
@@ -42,10 +42,23 @@
         "default": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         "description": "Expected USDC asset address on Base."
       },
+      "expectedPayTo": {
+        "type": "string",
+        "description": "Optional expected recipient address. When set, compatible quotes must pay this recipient exactly."
+      },
+      "expectedResourceHost": {
+        "type": "string",
+        "description": "Optional expected hostname for requirement.resource. When set, compatible quotes must bind to this host exactly."
+      },
       "maxUsdc": {
         "type": "number",
         "minimum": 0,
         "description": "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it."
+      },
+      "requireSingleRecipient": {
+        "type": "boolean",
+        "default": true,
+        "description": "When true, mixed-recipient quote sets are denied until a caller/operator reviews recipient drift."
       }
     },
     "required": [
@@ -81,6 +94,37 @@
           "review",
           "deny"
         ]
+      },
+      "recommendation": {
+        "type": "object",
+        "properties": {
+          "nextStep": {
+            "type": "string",
+            "enum": [
+              "safe_to_prepare_payment_outside_this_tool",
+              "human_or_policy_review_before_payment",
+              "do_not_pay"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "spendCeilingDeltaUsdc": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "recipientCount": {
+            "type": "integer"
+          }
+        }
       },
       "requirementCount": {
         "type": "integer"
@@ -157,5 +201,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-a2746a343317d402c29442e2650026d5e6901b6ad1d6f623888170b44f0b1a12"
+  "manifestHash": "sha256-45e6d8793db1ba04d4b5cfb8cd8d0893e9aea5947e0fce6c65861c27cd76c2a6"
 }

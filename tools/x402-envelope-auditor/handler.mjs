@@ -6,10 +6,12 @@
  * an agent can decide whether a paid call is structurally safe.
  */
 
+import { createHash } from "node:crypto";
 import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const NEAR_EXPIRY_MS = 60_000;
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -84,13 +86,59 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function quoteFingerprint(req) {
+  const stable = {
+    scheme: req.scheme ?? null,
+    network: req.network ?? null,
+    asset: req.asset ? String(req.asset).toLowerCase() : null,
+    payTo: req.payTo ? String(req.payTo).toLowerCase() : null,
+    maxAmountRequired: req.maxAmountRequired ?? null,
+    resource: req.resource ?? null,
+    expiresAt: req.expiresAt ?? null,
+  };
+  return `sha256:${createHash("sha256").update(canonicalJson(stable)).digest("hex")}`;
+}
+
+function parseExpiryMs(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
+  const s = String(value).trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n > 10_000_000_000 ? n : n * 1000;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function hostnameFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
   const network = req.network ?? req.chain ?? null;
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
-  return {
+  const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const expiresAtMs = parseExpiryMs(expiresAt);
+  const nowMs = Date.now();
+  const normalized = {
     scheme: scheme == null ? null : String(scheme),
     network: network == null ? null : String(network),
     asset: asset == null ? null : String(asset),
@@ -98,17 +146,54 @@ function normalizeRequirement(req) {
     maxAmountRequired: rawAmount == null ? null : String(rawAmount),
     usdc: atomicUsdcToDecimal(rawAmount),
     resource: req.resource ?? null,
+    resourceHost: hostnameFromResource(req.resource),
     description: req.description ?? null,
+    expiresAt: expiresAt == null ? null : String(expiresAt),
+    expiresAtMs,
+    expired: expiresAtMs == null ? null : expiresAtMs <= nowMs,
+    expiresInSeconds: expiresAtMs == null ? null : Math.floor((expiresAtMs - nowMs) / 1000),
     rawKeys: Object.keys(req).sort(),
   };
+  return { ...normalized, quoteFingerprint: quoteFingerprint(normalized) };
 }
 
 function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
+function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo, requirements, requireSingleRecipient }) {
+  const reasons = [];
+  if (requirements.length === 0) reasons.push("no x402 payment requirements were found");
+  if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
+  if (withinBudget === false) reasons.push("cheapest compatible requirement exceeds the caller budget");
+  if (payTo.length === 0 && requirements.length > 0) reasons.push("no payTo recipient was present");
+  if (payTo.length > 1) reasons.push("multiple payTo recipients were present");
+  if (requireSingleRecipient && payTo.length > 1) reasons.push("requireSingleRecipient blocked a mixed-recipient quote set");
+  if (expectedPayTo && !payTo.some(p => p.toLowerCase() === expectedPayTo)) reasons.push("no payTo recipient matches expectedPayTo");
+  if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
+
+  const nextStep = decision === "allow"
+    ? "safe_to_prepare_payment_outside_this_tool"
+    : decision === "review"
+      ? "human_or_policy_review_before_payment"
+      : "do_not_pay";
+
+  return {
+    nextStep,
+    reason: reasons[0] || "cheapest compatible Base USDC quote is within policy budget",
+    reasons,
+    spendCeilingDeltaUsdc: typeof maxUsdc === "number" && Number.isFinite(maxUsdc) && cheapestCompatible?.usdc != null
+      ? Number((maxUsdc - cheapestCompatible.usdc).toFixed(6))
+      : null,
+    recipientCount: payTo.length,
+    selectedQuoteFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
+    requireSingleRecipient,
+  };
+}
+
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, expectedResourceHost, maxUsdc, requireSingleRecipient = true } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
@@ -122,20 +207,28 @@ export async function handler({ input }) {
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
-  const compatibleRequirements = requirements.filter(r => {
+  const expectedPayToNorm = expectedPayTo ? String(expectedPayTo).toLowerCase() : null;
+  const expectedResourceHostNorm = expectedResourceHost ? String(expectedResourceHost).toLowerCase() : null;
+  const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
     return networkOk && assetOk;
+  });
+  const mixedRecipientBlocked = requireSingleRecipient && payTo.length > 1;
+  const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => {
+    const payToOk = !expectedPayToNorm || String(r.payTo || "").toLowerCase() === expectedPayToNorm;
+    const resourceHostOk = !expectedResourceHostNorm || r.resourceHost === expectedResourceHostNorm;
+    return payToOk && resourceHostOk && r.expired !== true && !mixedRecipientBlocked;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
     return aPrice - bPrice;
   });
   const cheapestCompatible = compatibleRequirements[0] || null;
-  const baseCompatible = compatibleRequirements.length > 0;
+  const baseCompatible = networkAssetCompatibleRequirements.length > 0;
 
-  const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc)
-    ? cheapestCompatible?.usdc != null && cheapestCompatible.usdc <= maxUsdc
+  const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc) && cheapestCompatible?.usdc != null
+    ? cheapestCompatible.usdc <= maxUsdc
     : null;
 
   const warnings = [];
@@ -143,16 +236,26 @@ export async function handler({ input }) {
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
+  if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
+  if (expectedResourceHostNorm && !requirements.some(r => r.resourceHost === expectedResourceHostNorm)) warnings.push("no requirement resource host matches expectedResourceHost");
+  if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (mixedRecipientBlocked) warnings.push("multiple payTo recipients require review before selecting a quote");
+  if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
+  if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
 
   let decision = "deny";
-  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
-  else if (baseCompatible) decision = "review";
+  if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null && cheapestCompatible.expired !== true) decision = "allow";
+  else if (compatibleRequirements.length > 0) decision = "review";
+
+  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements, requireSingleRecipient });
 
   return {
     ok: decision === "allow",
     decision,
+    recommendation,
     requirementCount: requirements.length,
     networks,
     schemes,
@@ -168,6 +271,8 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      expectedPayTo: expectedPayToNorm,
+      expectedResourceHost: expectedResourceHostNorm,
     },
   };
 }
