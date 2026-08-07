@@ -30,14 +30,45 @@ function headerEntries(headers) {
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
 }
 
+function findResponseIntegrityMetadata(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidates = [
+    value.responseIntegrity,
+    value.response_integrity,
+    value.extensions?.responseIntegrity,
+    value.extensions?.["response-integrity"],
+    value.extensions?.["http-message-signatures"],
+    value.x402?.responseIntegrity,
+    value.x402?.extensions?.["http-message-signatures"],
+  ].filter(Boolean);
+  const directFields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+    .filter(field => Object.prototype.hasOwnProperty.call(value, field));
+  const raw = candidates[0] ?? (directFields.length ? value : null);
+  if (!raw || typeof raw !== "object") return null;
+  const fields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+    .filter(field => Object.prototype.hasOwnProperty.call(raw, field) || Object.prototype.hasOwnProperty.call(value, field));
+  const signatureSchemes = raw.signatureSchemes ?? value.signatureSchemes ?? null;
+  return {
+    present: true,
+    standard: String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures"),
+    fields,
+    registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
+    signatureSchemes: Array.isArray(signatureSchemes) ? signatureSchemes.map(String) : signatureSchemes == null ? [] : [String(signatureSchemes)],
+    advisory: "preserve and validate advertised response-integrity metadata before trusting a signed payment response",
+  };
+}
+
 function collectCandidates(envelope, headers) {
   const sources = [];
   const parsedEnvelope = parseMaybeJson(envelope);
   const headerObjects = [];
+  const integrityCandidates = [findResponseIntegrityMetadata(parsedEnvelope)];
 
   for (const [name, value] of headerEntries(headers)) {
     if (["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment")) {
-      headerObjects.push({ name, parsed: parseMaybeJson(value) });
+      const parsed = parseMaybeJson(value);
+      headerObjects.push({ name, parsed });
+      integrityCandidates.push(findResponseIntegrityMetadata(parsed));
     }
   }
 
@@ -63,7 +94,7 @@ function collectCandidates(envelope, headers) {
     }
   }
 
-  return { candidates, sources: [...new Set(sources)], parsedEnvelope };
+  return { candidates, sources: [...new Set(sources)], parsedEnvelope, responseIntegrity: integrityCandidates.find(Boolean) ?? { present: false } };
 }
 
 function firstRequirementArray(candidates) {
@@ -196,7 +227,7 @@ export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, expectedResourceHost, maxUsdc, requireSingleRecipient = true } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
-  const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
+  const { candidates, sources, parsedEnvelope, responseIntegrity } = collectCandidates(envelope, headers);
   const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
   const networks = unique(requirements.map(r => r.network));
@@ -245,6 +276,7 @@ export async function handler({ input }) {
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS)) warnings.push("one or more requirements expire within 60 seconds");
+  if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
 
   let decision = "deny";
   if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null && cheapestCompatible.expired !== true) decision = "allow";
@@ -273,6 +305,7 @@ export async function handler({ input }) {
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,
+      responseIntegrity,
     },
   };
 }
