@@ -44,6 +44,11 @@ export const spec = {
         type: "string",
         description: "Optional expected hostname for requirement.resource. When set, compatible quotes must bind to this host exactly.",
       },
+      expectedScheme: {
+        type: "string",
+        default: "exact",
+        description: "Expected x402 payment scheme. Defaults to exact; non-matching schemes are review/deny until a caller explicitly handles them.",
+      },
       maxUsdc: {
         type: "number",
         minimum: 0,
@@ -120,6 +125,7 @@ export const spec = {
         },
         maxUsdc: 0.05,
         expectedResourceHost: "agentic.clawbots.org",
+        expectedScheme: "exact",
       },
       output: {
         ok: true,

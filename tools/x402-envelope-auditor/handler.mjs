@@ -226,7 +226,7 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, expectedResourceHost, maxUsdc, requireSingleRecipient = true } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, expectedResourceHost, expectedScheme = "exact", maxUsdc, requireSingleRecipient = true } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope, responseIntegrity } = collectCandidates(envelope, headers);
@@ -243,10 +243,12 @@ export async function handler({ input }) {
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedPayToNorm = expectedPayTo ? String(expectedPayTo).toLowerCase() : null;
   const expectedResourceHostNorm = expectedResourceHost ? String(expectedResourceHost).toLowerCase() : null;
+  const expectedSchemeNorm = expectedScheme ? String(expectedScheme).toLowerCase() : null;
   const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
-    return networkOk && assetOk;
+    const schemeOk = !expectedSchemeNorm || String(r.scheme || "").toLowerCase() === expectedSchemeNorm;
+    return networkOk && assetOk && schemeOk;
   });
   const mixedRecipientBlocked = requireSingleRecipient && payTo.length > 1;
   const mixedResourceHostBlocked = resourceHosts.length > 1;
@@ -270,7 +272,8 @@ export async function handler({ input }) {
   if (requirements.length === 0) warnings.push("no payment requirements found");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
-  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
+  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset/scheme");
+  if (expectedSchemeNorm && requirements.some(r => String(r.scheme || "").toLowerCase() !== expectedSchemeNorm)) warnings.push("one or more requirements use an unexpected x402 scheme");
   if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
   if (expectedResourceHostNorm && !requirements.some(r => r.resourceHost === expectedResourceHostNorm)) warnings.push("no requirement resource host matches expectedResourceHost");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
@@ -310,6 +313,7 @@ export async function handler({ input }) {
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,
+      expectedScheme: expectedSchemeNorm,
       resourceHosts,
       responseIntegrity,
     },
