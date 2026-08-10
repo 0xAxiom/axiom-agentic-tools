@@ -64,6 +64,11 @@
         "type": "boolean",
         "default": true,
         "description": "When true, mixed-recipient quote sets are denied until a caller/operator reviews recipient drift."
+      },
+      "requireResourceBinding": {
+        "type": "boolean",
+        "default": true,
+        "description": "When true, compatible requirements must include a parseable resource URL host so spend approval is bound to the endpoint being called."
       }
     },
     "required": [
@@ -128,6 +133,9 @@
           },
           "recipientCount": {
             "type": "integer"
+          },
+          "requireResourceBinding": {
+            "type": "boolean"
           }
         }
       },
@@ -206,5 +214,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-d3cc8c7bf0bf4061c267cd992c0cfa1287c1d4ac8fe2b5417bca83e9eeec9a94"
+  "manifestHash": "sha256-1fb8d07601522d40ed59e864533a431a19047cce123bf34eaeaacc3e33c28dca"
 }

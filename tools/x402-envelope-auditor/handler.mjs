@@ -192,7 +192,7 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
-function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo, requirements, requireSingleRecipient }) {
+function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo, requirements, requireSingleRecipient, requireResourceBinding }) {
   const reasons = [];
   const resourceHosts = unique(requirements.map(r => r.resourceHost));
   if (requirements.length === 0) reasons.push("no x402 payment requirements were found");
@@ -202,6 +202,7 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
   if (payTo.length > 1) reasons.push("multiple payTo recipients were present");
   if (requireSingleRecipient && payTo.length > 1) reasons.push("requireSingleRecipient blocked a mixed-recipient quote set");
   if (resourceHosts.length > 1) reasons.push("multiple resource hosts were present");
+  if (requireResourceBinding && requirements.some(r => !r.resourceHost)) reasons.push("one or more requirements omit a parseable resource host");
   if (expectedPayTo && !payTo.some(p => p.toLowerCase() === expectedPayTo)) reasons.push("no payTo recipient matches expectedPayTo");
   if (requirements.some(r => r.expired === true)) reasons.push("one or more payment requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) reasons.push("one or more payment requirement expiry values could not be parsed");
@@ -222,11 +223,12 @@ function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUs
     recipientCount: payTo.length,
     selectedQuoteFingerprint: cheapestCompatible?.quoteFingerprint ?? null,
     requireSingleRecipient,
+    requireResourceBinding,
   };
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, expectedResourceHost, expectedScheme = "exact", maxUsdc, requireSingleRecipient = true } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedPayTo, expectedResourceHost, expectedScheme = "exact", maxUsdc, requireSingleRecipient = true, requireResourceBinding = true } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope, responseIntegrity } = collectCandidates(envelope, headers);
@@ -255,7 +257,8 @@ export async function handler({ input }) {
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => {
     const payToOk = !expectedPayToNorm || String(r.payTo || "").toLowerCase() === expectedPayToNorm;
     const resourceHostOk = !expectedResourceHostNorm || r.resourceHost === expectedResourceHostNorm;
-    return payToOk && resourceHostOk && r.expired !== true && !mixedRecipientBlocked && !mixedResourceHostBlocked;
+    const resourceBindingOk = !requireResourceBinding || Boolean(r.resourceHost);
+    return payToOk && resourceHostOk && resourceBindingOk && r.expired !== true && !mixedRecipientBlocked && !mixedResourceHostBlocked;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -277,6 +280,7 @@ export async function handler({ input }) {
   if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
   if (expectedResourceHostNorm && !requirements.some(r => r.resourceHost === expectedResourceHostNorm)) warnings.push("no requirement resource host matches expectedResourceHost");
   if (requirements.some(r => r.resource && r.resourceHost == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (requireResourceBinding && requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
   if (mixedResourceHostBlocked) warnings.push("multiple resource hosts require review before selecting a quote");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
@@ -290,7 +294,7 @@ export async function handler({ input }) {
   if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null && cheapestCompatible.expired !== true) decision = "allow";
   else if (compatibleRequirements.length > 0) decision = "review";
 
-  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements, requireSingleRecipient });
+  const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements, requireSingleRecipient, requireResourceBinding });
 
   return {
     ok: decision === "allow",
@@ -314,6 +318,7 @@ export async function handler({ input }) {
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,
       expectedScheme: expectedSchemeNorm,
+      requireResourceBinding,
       resourceHosts,
       responseIntegrity,
     },
