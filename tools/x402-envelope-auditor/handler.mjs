@@ -30,32 +30,56 @@ function headerEntries(headers) {
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
 }
 
+function stringList(value) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (value == null) return [];
+  return [String(value)].filter(Boolean);
+}
+
 function findResponseIntegrityMetadata(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const candidates = [
     value.responseIntegrity,
     value.response_integrity,
+    value.responseIntegrityMetadata,
+    value.response_integrity_metadata,
     value.extensions?.responseIntegrity,
     value.extensions?.["response-integrity"],
     value.extensions?.["http-message-signatures"],
     value.x402?.responseIntegrity,
+    value.x402?.responseIntegrityMetadata,
     value.x402?.extensions?.["http-message-signatures"],
   ].filter(Boolean);
-  const directFields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+  const integrityFields = ["registrationUrl", "signatureSchemes", "signatureInput", "signature", "contentDigest", "web-bot-auth", "agent-browser-auth", "tags"];
+  const directFields = integrityFields
     .filter(field => Object.prototype.hasOwnProperty.call(value, field));
   const raw = candidates[0] ?? (directFields.length ? value : null);
   if (!raw || typeof raw !== "object") return null;
-  const fields = ["registrationUrl", "signatureSchemes", "web-bot-auth", "agent-browser-auth"]
+  const fields = integrityFields
     .filter(field => Object.prototype.hasOwnProperty.call(raw, field) || Object.prototype.hasOwnProperty.call(value, field));
   const signatureSchemes = raw.signatureSchemes ?? value.signatureSchemes ?? null;
+  const tags = raw.tags ?? value.tags ?? null;
   return {
     present: true,
     standard: String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures"),
     fields,
     registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
-    signatureSchemes: Array.isArray(signatureSchemes) ? signatureSchemes.map(String) : signatureSchemes == null ? [] : [String(signatureSchemes)],
+    signatureSchemes: stringList(signatureSchemes),
+    tags: stringList(tags),
+    hasSignatureInput: Boolean(raw.signatureInput ?? value.signatureInput),
+    hasSignature: Boolean(raw.signature ?? value.signature),
+    hasContentDigest: Boolean(raw.contentDigest ?? value.contentDigest),
     advisory: "preserve and validate advertised response-integrity metadata before trusting a signed payment response",
   };
+}
+
+function findResponseIntegrityInRequirements(requirements) {
+  if (!Array.isArray(requirements)) return null;
+  for (const requirement of requirements) {
+    const found = findResponseIntegrityMetadata(requirement);
+    if (found) return found;
+  }
+  return null;
 }
 
 function collectCandidates(envelope, headers) {
@@ -94,6 +118,8 @@ function collectCandidates(envelope, headers) {
     }
   }
 
+  const requirements = firstRequirementArray(candidates);
+  integrityCandidates.push(findResponseIntegrityInRequirements(requirements));
   return { candidates, sources: [...new Set(sources)], parsedEnvelope, responseIntegrity: integrityCandidates.find(Boolean) ?? { present: false } };
 }
 
