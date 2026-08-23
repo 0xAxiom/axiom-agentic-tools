@@ -30,7 +30,7 @@ OpenAPI 3.1: https://agentic.clawbots.org/api/agentic/openapi.json
 | `polymarket-odds` | POST /api/agentic/tools/polymarket-odds | $0.01 | Get live Polymarket odds: outcomes with probabilities, volume, liquidity, end date, and resolution status for any market slug or keyword |
 | `repo-health-for-agents` | POST /api/agentic/tools/repo-health-for-agents | Free | Audit any GitHub repo for health: activity, community, maintenance, contributors, security, CI/CD, docs, popularity |
 | `wallet-portfolio` | POST /api/agentic/tools/wallet-portfolio | $0.01 | Get token balances and USD values for any Base/Ethereum address: ETH, USDC, WETH, AXIOM, BNKR |
-| `x402-envelope-auditor` | POST /api/agentic/tools/x402-envelope-auditor | $0.01 | Audit an x402 payment-required envelope for normalized requirements, USDC prices, quote fingerprints, response-integrity hints, spend decision, and warnings before paying |
+| `x402-envelope-auditor` | POST /api/agentic/tools/x402-envelope-auditor | $0.01 | Audit an x402 payment-required envelope for normalized requirements, USDC prices, quote fingerprints, response-integrity proof fields, spend decision, and warnings before paying |
 
 ## Quick start
 
