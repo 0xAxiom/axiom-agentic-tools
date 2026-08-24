@@ -213,6 +213,12 @@ function hostnameFromResource(value) {
   }
 }
 
+function normalizeExpectedNetwork(value) {
+  if (value == null || value === "") return null;
+  const s = String(value).toLowerCase();
+  return BASE_NETWORK_ALIASES.has(s) ? "eip155:8453" : s;
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
@@ -294,14 +300,14 @@ export async function handler({ input }) {
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
-  const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
+  const expectedNetworkNorm = normalizeExpectedNetwork(expectedNetwork);
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedPayToNorm = expectedPayTo ? String(expectedPayTo).toLowerCase() : null;
   const expectedResourceHostNorm = expectedResourceHost ? String(expectedResourceHost).toLowerCase() : null;
   const expectedSchemeNorm = expectedScheme ? String(expectedScheme).toLowerCase() : null;
   const networkAssetCompatibleRequirements = requirements.filter(r => {
-    const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
-    const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
+    const networkOk = normalizeExpectedNetwork(r.network) === expectedNetworkNorm;
+    const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
     const schemeOk = !expectedSchemeNorm || String(r.scheme || "").toLowerCase() === expectedSchemeNorm;
     return networkOk && assetOk && schemeOk;
   });
@@ -328,6 +334,7 @@ export async function handler({ input }) {
   if (requirements.length === 0) warnings.push("no payment requirements found");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
+  if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset/scheme");
   if (expectedSchemeNorm && requirements.some(r => String(r.scheme || "").toLowerCase() !== expectedSchemeNorm)) warnings.push("one or more requirements use an unexpected x402 scheme");
   if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
