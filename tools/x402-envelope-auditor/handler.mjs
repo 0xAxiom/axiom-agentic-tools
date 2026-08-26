@@ -254,8 +254,10 @@ function unique(values) {
 function buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo, requirements, requireSingleRecipient, requireResourceBinding }) {
   const reasons = [];
   const resourceHosts = unique(requirements.map(r => r.resourceHost));
+  const hasExplicitSpendCeiling = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
   if (requirements.length === 0) reasons.push("no x402 payment requirements were found");
   if (!cheapestCompatible) reasons.push("no compatible Base USDC requirement was found");
+  if (!hasExplicitSpendCeiling) reasons.push("maxUsdc spend ceiling is required before approving payment preparation");
   if (withinBudget === false) reasons.push("cheapest compatible requirement exceeds the caller budget");
   if (payTo.length === 0 && requirements.length > 0) reasons.push("no payTo recipient was present");
   if (payTo.length > 1) reasons.push("multiple payTo recipients were present");
@@ -335,6 +337,7 @@ export async function handler({ input }) {
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
   if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
+  if (withinBudget === null) warnings.push("maxUsdc spend ceiling is required before approving payment preparation");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset/scheme");
   if (expectedSchemeNorm && requirements.some(r => String(r.scheme || "").toLowerCase() !== expectedSchemeNorm)) warnings.push("one or more requirements use an unexpected x402 scheme");
   if (expectedPayToNorm && !payTo.some(p => p.toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo recipient");
@@ -354,7 +357,7 @@ export async function handler({ input }) {
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
 
   let decision = "deny";
-  if (compatibleRequirements.length > 0 && withinBudget !== false && cheapestCompatible?.usdc != null && cheapestCompatible.expired !== true) decision = "allow";
+  if (compatibleRequirements.length > 0 && withinBudget === true && cheapestCompatible?.usdc != null && cheapestCompatible.expired !== true) decision = "allow";
   else if (compatibleRequirements.length > 0) decision = "review";
 
   const recommendation = buildRecommendation({ decision, cheapestCompatible, withinBudget, maxUsdc, payTo, expectedPayTo: expectedPayToNorm, requirements, requireSingleRecipient, requireResourceBinding });
