@@ -84,12 +84,30 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function parseTimeMs(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
+  const s = String(value).trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) return n > 10_000_000_000 ? n : n * 1000;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
   const network = req.network ?? req.chain ?? null;
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
+  const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
+  const nowMs = Date.now();
+  const expiresAtMs = parseTimeMs(expiresAt);
+  const validAfterMs = parseTimeMs(validAfter);
   return {
     scheme: scheme == null ? null : String(scheme),
     network: network == null ? null : String(network),
@@ -99,6 +117,12 @@ function normalizeRequirement(req) {
     usdc: atomicUsdcToDecimal(rawAmount),
     resource: req.resource ?? null,
     description: req.description ?? null,
+    expiresAt: expiresAt == null ? null : String(expiresAt),
+    expiresAtMs,
+    validAfter: validAfter == null ? null : String(validAfter),
+    validAfterMs,
+    expired: expiresAtMs == null ? null : expiresAtMs <= nowMs,
+    notYetValid: validAfterMs == null ? null : validAfterMs > nowMs,
     rawKeys: Object.keys(req).sort(),
   };
 }
@@ -122,17 +146,18 @@ export async function handler({ input }) {
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
-  const compatibleRequirements = requirements.filter(r => {
+  const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
     return networkOk && assetOk;
-  }).sort((a, b) => {
+  });
+  const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
     return aPrice - bPrice;
   });
   const cheapestCompatible = compatibleRequirements[0] || null;
-  const baseCompatible = compatibleRequirements.length > 0;
+  const baseCompatible = networkAssetCompatibleRequirements.length > 0;
 
   const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc)
     ? cheapestCompatible?.usdc != null && cheapestCompatible.usdc <= maxUsdc
@@ -145,6 +170,10 @@ export async function handler({ input }) {
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
+  if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
+  if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
 
   let decision = "deny";
   if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
