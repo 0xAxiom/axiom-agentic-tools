@@ -10,6 +10,7 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const SUPPORTED_SCHEME = "exact";
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -131,6 +132,15 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
+function hostnameFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
@@ -148,8 +158,10 @@ export async function handler({ input }) {
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
-    const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
-    return networkOk && assetOk;
+    const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
+    const schemeOk = String(r.scheme || "").toLowerCase() === SUPPORTED_SCHEME;
+    const resourceHost = hostnameFromResource(r.resource);
+    return networkOk && assetOk && schemeOk && Boolean(r.payTo) && Boolean(resourceHost);
   });
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
@@ -165,11 +177,15 @@ export async function handler({ input }) {
 
   const warnings = [];
   if (requirements.length === 0) warnings.push("no payment requirements found");
+  if (requirements.some(r => !r.scheme || String(r.scheme).toLowerCase() !== SUPPORTED_SCHEME)) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
+  if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
+  if (requirements.some(r => r.resource && hostnameFromResource(r.resource) == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
@@ -193,6 +209,14 @@ export async function handler({ input }) {
     withinBudget,
     requirements,
     warnings,
+    signerSafety: {
+      signerCalled: false,
+      paymentSubmitted: false,
+      beforeSigningVerdict: decision,
+      mayInvokeSigner: decision === "allow",
+      noSignerCalledOnDenyOrReview: decision !== "allow",
+      boundary: "x402-envelope-auditor normalizes caller-provided envelopes only; callers must rebind scheme, network, asset, payTo, resource, amount, and timing before any external signing path",
+    },
     evidence: {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),

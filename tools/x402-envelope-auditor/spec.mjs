@@ -4,9 +4,9 @@ export const spec = {
   version: "1.0.0",
   category: "agent-builder-tooling",
   description:
-    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, facilitator hints, and fail-closed warnings for malformed or non-Base quotes. $0.01/call.",
+    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, expired, future-valid, or non-Base quotes. $0.01/call.",
   agentReadableSummary:
-    "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, cheapest compatible Base-USDC quote, spend decision, and warnings before paying.",
+    "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, cheapest compatible Base-USDC quote, no-signer spend decision, and warnings before paying.",
   priceUsd: 0.01,
   x402: {
     network: "base",
@@ -46,7 +46,7 @@ export const spec = {
   },
   outputSchema: {
     type: "object",
-    required: ["ok", "decision", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "cheapestCompatible", "baseCompatible", "withinBudget", "requirements", "warnings", "evidence"],
+    required: ["ok", "decision", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "cheapestCompatible", "baseCompatible", "withinBudget", "requirements", "warnings", "signerSafety", "evidence"],
     properties: {
       ok: { type: "boolean" },
       decision: { type: "string", enum: ["allow", "review", "deny"] },
@@ -61,6 +61,7 @@ export const spec = {
       withinBudget: { type: ["boolean", "null"] },
       requirements: { type: "array", items: { type: "object" } },
       warnings: { type: "array", items: { type: "string" } },
+      signerSafety: { type: "object" },
       evidence: { type: "object" },
     },
   },
@@ -92,6 +93,7 @@ export const spec = {
             asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
             payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
             maxAmountRequired: "10000",
+            resource: "https://agentic.clawbots.org/api/x402-envelope-auditor",
           }],
         },
         maxUsdc: 0.05,
@@ -105,11 +107,12 @@ export const spec = {
         payTo: ["0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"],
         cheapestUsdc: 0.01,
         mostExpensiveUsdc: 0.01,
-        cheapestCompatible: { network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 },
+        cheapestCompatible: { network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01, resource: "https://agentic.clawbots.org/api/x402-envelope-auditor" },
         baseCompatible: true,
         withinBudget: true,
         requirements: [{ network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 }],
         warnings: [],
+        signerSafety: { signerCalled: false, paymentSubmitted: false, beforeSigningVerdict: "allow", mayInvokeSigner: true },
         evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true },
       },
     },
