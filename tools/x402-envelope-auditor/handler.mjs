@@ -10,6 +10,7 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const SUPPORTED_SCHEME = "exact";
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -26,6 +27,79 @@ function parseMaybeJson(value) {
 function headerEntries(headers) {
   if (!headers || typeof headers !== "object" || Array.isArray(headers)) return [];
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
+}
+
+function stringList(value) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (value == null) return [];
+  return [String(value)].filter(Boolean);
+}
+
+function pickIntegrityField(raw, parent, ...names) {
+  for (const name of names) {
+    if (raw && Object.prototype.hasOwnProperty.call(raw, name)) return raw[name];
+    if (parent && Object.prototype.hasOwnProperty.call(parent, name)) return parent[name];
+  }
+  return null;
+}
+
+function findResponseIntegrityMetadata(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidates = [
+    value.responseIntegrity,
+    value.response_integrity,
+    value.responseIntegrityMetadata,
+    value.response_integrity_metadata,
+    value.extensions?.responseIntegrity,
+    value.extensions?.["response-integrity"],
+    value.extensions?.["http-message-signatures"],
+    value.x402?.responseIntegrity,
+    value.x402?.responseIntegrityMetadata,
+    value.x402?.extensions?.["http-message-signatures"],
+  ].filter(Boolean);
+  const integrityFields = ["registrationUrl", "signatureSchemes", "signatureInput", "signature-input", "signature", "contentDigest", "content-digest", "web-bot-auth", "agent-browser-auth", "tags"];
+  const directFields = integrityFields.filter(field => Object.prototype.hasOwnProperty.call(value, field));
+  const raw = candidates[0] ?? (directFields.length ? value : null);
+  if (!raw || typeof raw !== "object") return null;
+  const signatureInput = pickIntegrityField(raw, value, "signatureInput", "signature-input");
+  const signature = pickIntegrityField(raw, value, "signature");
+  const contentDigest = pickIntegrityField(raw, value, "contentDigest", "content-digest");
+  const webBotAuth = pickIntegrityField(raw, value, "web-bot-auth", "webBotAuth");
+  const agentBrowserAuth = pickIntegrityField(raw, value, "agent-browser-auth", "agentBrowserAuth");
+  const missingProofFields = [];
+  if (!signatureInput) missingProofFields.push("signatureInput");
+  if (!signature) missingProofFields.push("signature");
+  if (!contentDigest) missingProofFields.push("contentDigest");
+  return {
+    present: true,
+    standard: String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures"),
+    registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
+    signatureSchemes: stringList(raw.signatureSchemes ?? value.signatureSchemes),
+    tags: stringList(raw.tags ?? value.tags),
+    proof: {
+      signatureInput: signatureInput == null ? null : String(signatureInput),
+      signature: signature == null ? null : String(signature),
+      contentDigest: contentDigest == null ? null : String(contentDigest),
+    },
+    webBotAuth: webBotAuth == null ? null : String(webBotAuth),
+    agentBrowserAuth: agentBrowserAuth == null ? null : String(agentBrowserAuth),
+    hasSignatureInput: Boolean(signatureInput),
+    hasSignature: Boolean(signature),
+    hasContentDigest: Boolean(contentDigest),
+    hasWebBotAuth: Boolean(webBotAuth),
+    hasAgentBrowserAuth: Boolean(agentBrowserAuth),
+    missingProofFields,
+    advisory: "preserve and validate advertised response-integrity metadata before trusting a signed paid response",
+  };
+}
+
+function findResponseIntegrityInRequirements(requirements) {
+  if (!Array.isArray(requirements)) return null;
+  for (const requirement of requirements) {
+    const found = findResponseIntegrityMetadata(requirement);
+    if (found) return found;
+  }
+  return null;
 }
 
 function collectCandidates(envelope, headers) {
@@ -84,6 +158,15 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function hostnameFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
@@ -112,7 +195,12 @@ export async function handler({ input }) {
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
-  const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const rawRequirements = firstRequirementArray(candidates);
+  const requirements = rawRequirements.map(normalizeRequirement).filter(Boolean);
+  const responseIntegrity = findResponseIntegrityMetadata(parsedEnvelope)
+    ?? findResponseIntegrityInRequirements(rawRequirements)
+    ?? candidates.map(c => findResponseIntegrityMetadata(c.value)).find(Boolean)
+    ?? null;
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
@@ -140,11 +228,23 @@ export async function handler({ input }) {
 
   const warnings = [];
   if (requirements.length === 0) warnings.push("no payment requirements found");
+  if (requirements.some(r => !r.scheme || String(r.scheme).toLowerCase() !== SUPPORTED_SCHEME)) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
+  if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
+  if (requirements.some(r => r.resource && hostnameFromResource(r.resource) == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
+  if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
+  if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
+  if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
+  if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed paid response");
+  if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
+  if (responseIntegrity?.present && responseIntegrity.signatureSchemes.length === 0) warnings.push("response-integrity metadata omits signatureSchemes");
+  if (responseIntegrity?.present && responseIntegrity.missingProofFields.length > 0) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
 
   let decision = "deny";
   if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
@@ -164,10 +264,19 @@ export async function handler({ input }) {
     withinBudget,
     requirements,
     warnings,
+    signerSafety: {
+      signerCalled: false,
+      paymentSubmitted: false,
+      beforeSigningVerdict: decision,
+      mayInvokeSigner: decision === "allow",
+      noSignerCalledOnDenyOrReview: decision !== "allow",
+      boundary: "x402-envelope-auditor normalizes caller-provided envelopes only; callers must rebind scheme, network, asset, payTo, resource, amount, timing, and response-integrity proof fields before any external signing path",
+    },
     evidence: {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
 }
