@@ -171,7 +171,8 @@ export async function handler({ input }) {
   const cheapestCompatible = compatibleRequirements[0] || null;
   const baseCompatible = networkAssetCompatibleRequirements.length > 0;
 
-  const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc)
+  const hasExplicitBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
+  const withinBudget = hasExplicitBudget
     ? cheapestCompatible?.usdc != null && cheapestCompatible.usdc <= maxUsdc
     : null;
 
@@ -190,9 +191,10 @@ export async function handler({ input }) {
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
+  if (!hasExplicitBudget) warnings.push("maxUsdc budget is required before any allow decision");
 
   let decision = "deny";
-  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
+  if (baseCompatible && withinBudget === true && cheapestCompatible?.usdc != null) decision = "allow";
   else if (baseCompatible) decision = "review";
 
   return {
