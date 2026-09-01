@@ -29,6 +29,79 @@ function headerEntries(headers) {
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
 }
 
+function stringList(value) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  if (value == null) return [];
+  return [String(value)].filter(Boolean);
+}
+
+function pickIntegrityField(raw, parent, ...names) {
+  for (const name of names) {
+    if (raw && Object.prototype.hasOwnProperty.call(raw, name)) return raw[name];
+    if (parent && Object.prototype.hasOwnProperty.call(parent, name)) return parent[name];
+  }
+  return null;
+}
+
+function findResponseIntegrityMetadata(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidates = [
+    value.responseIntegrity,
+    value.response_integrity,
+    value.responseIntegrityMetadata,
+    value.response_integrity_metadata,
+    value.extensions?.responseIntegrity,
+    value.extensions?.["response-integrity"],
+    value.extensions?.["http-message-signatures"],
+    value.x402?.responseIntegrity,
+    value.x402?.responseIntegrityMetadata,
+    value.x402?.extensions?.["http-message-signatures"],
+  ].filter(candidate => candidate && typeof candidate === "object");
+  const integrityFields = ["registrationUrl", "signatureSchemes", "signatureInput", "signature", "contentDigest", "web-bot-auth", "agent-browser-auth", "tags"];
+  const directFields = integrityFields.filter(field => Object.prototype.hasOwnProperty.call(value, field));
+  const raw = candidates[0] ?? (directFields.length ? value : null);
+  if (!raw) return null;
+  const signatureInput = pickIntegrityField(raw, value, "signatureInput", "signature-input");
+  const signature = pickIntegrityField(raw, value, "signature");
+  const contentDigest = pickIntegrityField(raw, value, "contentDigest", "content-digest");
+  const webBotAuth = pickIntegrityField(raw, value, "web-bot-auth", "webBotAuth");
+  const agentBrowserAuth = pickIntegrityField(raw, value, "agent-browser-auth", "agentBrowserAuth");
+  const missingProofFields = [];
+  if (!signatureInput) missingProofFields.push("signatureInput");
+  if (!signature) missingProofFields.push("signature");
+  if (!contentDigest) missingProofFields.push("contentDigest");
+  return {
+    present: true,
+    standard: String(raw.standard ?? raw.type ?? raw.name ?? "HTTP Message Signatures"),
+    fields: integrityFields.filter(field => Object.prototype.hasOwnProperty.call(raw, field) || Object.prototype.hasOwnProperty.call(value, field)),
+    registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
+    signatureSchemes: stringList(raw.signatureSchemes ?? value.signatureSchemes),
+    tags: stringList(raw.tags ?? value.tags),
+    proof: {
+      signatureInput: signatureInput == null ? null : String(signatureInput),
+      signature: signature == null ? null : String(signature),
+      contentDigest: contentDigest == null ? null : String(contentDigest),
+    },
+    webBotAuth: webBotAuth == null ? null : String(webBotAuth),
+    agentBrowserAuth: agentBrowserAuth == null ? null : String(agentBrowserAuth),
+    hasSignatureInput: Boolean(signatureInput),
+    hasSignature: Boolean(signature),
+    hasContentDigest: Boolean(contentDigest),
+    hasWebBotAuth: Boolean(webBotAuth),
+    hasAgentBrowserAuth: Boolean(agentBrowserAuth),
+    missingProofFields,
+  };
+}
+
+function findResponseIntegrityInRequirements(requirements) {
+  if (!Array.isArray(requirements)) return null;
+  for (const requirement of requirements) {
+    const found = findResponseIntegrityMetadata(requirement);
+    if (found?.present) return found;
+  }
+  return null;
+}
+
 function collectCandidates(envelope, headers) {
   const sources = [];
   const parsedEnvelope = parseMaybeJson(envelope);
@@ -146,7 +219,9 @@ export async function handler({ input }) {
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
-  const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const rawRequirements = firstRequirementArray(candidates);
+  const requirements = rawRequirements.map(normalizeRequirement).filter(Boolean);
+  const responseIntegrity = findResponseIntegrityMetadata(parsedEnvelope) ?? findResponseIntegrityInRequirements(rawRequirements);
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
@@ -192,6 +267,10 @@ export async function handler({ input }) {
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
   if (!hasExplicitBudget) warnings.push("maxUsdc budget is required before any allow decision");
+  if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
+  if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
+  if (responseIntegrity?.present && responseIntegrity.signatureSchemes.length === 0) warnings.push("response-integrity metadata omits signatureSchemes");
+  if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
 
   let decision = "deny";
   if (baseCompatible && withinBudget === true && cheapestCompatible?.usdc != null) decision = "allow";
@@ -223,6 +302,7 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      responseIntegrity: responseIntegrity ?? { present: false },
     },
   };
 }
