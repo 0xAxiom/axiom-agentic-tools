@@ -29,6 +29,11 @@ function headerEntries(headers) {
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
 }
 
+function pickHeader(headers, name) {
+  const target = String(name).toLowerCase();
+  return headerEntries(headers).find(([header]) => header === target)?.[1] ?? null;
+}
+
 function stringList(value) {
   if (Array.isArray(value)) return value.map(String).filter(Boolean);
   if (value == null) return [];
@@ -205,6 +210,38 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function paymentChallengeConsistency(headers = {}) {
+  const headerPayloads = [
+    ["payment-required", pickHeader(headers, "payment-required")],
+    ["x-payment-required", pickHeader(headers, "x-payment-required")],
+    ["x-402-payment-required", pickHeader(headers, "x-402-payment-required")],
+  ].filter(([, value]) => value);
+  const headerNames = headerPayloads.map(([name]) => name);
+  const parsed = headerPayloads.map(([name, value]) => ({ name, parsed: parseMaybeJson(value) }));
+  const fingerprints = new Set(parsed.map(({ parsed: value }) => canonicalJson(value)));
+  const versionHeader = pickHeader(headers, "x-402-version");
+  const mismatches = [];
+  if (fingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
+  if (versionHeader != null && String(versionHeader).trim() !== "2") mismatches.push("x-402-version header is not 2");
+  return {
+    headerNames,
+    primaryHeaderPresent: headerNames.includes("payment-required"),
+    legacyMirrorPresent: headerNames.includes("x-payment-required") || headerNames.includes("x-402-payment-required"),
+    versionHeaderPresent: versionHeader != null,
+    versionHeader: versionHeader == null ? null : String(versionHeader),
+    parsedHeaderCount: parsed.filter(({ parsed: value }) => value && typeof value === "object").length,
+    mismatches,
+  };
+}
+
 function hostnameFromResource(value) {
   if (value == null || value === "") return null;
   try {
@@ -219,6 +256,7 @@ export async function handler({ input }) {
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
+  const challengeConsistency = paymentChallengeConsistency(headers);
   const rawRequirements = firstRequirementArray(candidates);
   const requirements = rawRequirements.map(normalizeRequirement).filter(Boolean);
   const responseIntegrity = findResponseIntegrityMetadata(parsedEnvelope) ?? findResponseIntegrityInRequirements(rawRequirements);
@@ -271,6 +309,10 @@ export async function handler({ input }) {
   if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
   if (responseIntegrity?.present && responseIntegrity.signatureSchemes.length === 0) warnings.push("response-integrity metadata omits signatureSchemes");
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
+  if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.primaryHeaderPresent) warnings.push("x402 header evidence omits header-native payment-required challenge");
+  if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.legacyMirrorPresent) warnings.push("x402 header evidence omits legacy x-payment-required mirror");
+  if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.versionHeaderPresent) warnings.push("x402 header evidence omits x-402-version header");
+  warnings.push(...challengeConsistency.mismatches);
 
   let decision = "deny";
   if (baseCompatible && withinBudget === true && cheapestCompatible?.usdc != null) decision = "allow";
@@ -303,6 +345,7 @@ export async function handler({ input }) {
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       responseIntegrity: responseIntegrity ?? { present: false },
+      challengeConsistency,
     },
   };
 }
