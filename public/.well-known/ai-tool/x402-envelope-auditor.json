@@ -46,6 +46,10 @@
         "type": "number",
         "minimum": 0,
         "description": "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it."
+      },
+      "expectedResourceHost": {
+        "type": "string",
+        "description": "Optional host the x402 resource binding must match before any allow decision, for example agentic.clawbots.org."
       }
     },
     "required": [
@@ -161,5 +165,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-8213741ebd4e28e95f82e3c404f9b1679ac768db28336ddb479862a8fd0366fa"
+  "manifestHash": "sha256-bcd4bde94f2a0eafde0610bc73bcf55ff239d7de38640008c3bf766516474ffa"
 }

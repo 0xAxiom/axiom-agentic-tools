@@ -41,6 +41,10 @@ export const spec = {
         minimum: 0,
         description: "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it.",
       },
+      expectedResourceHost: {
+        type: "string",
+        description: "Optional host the x402 resource binding must match before any allow decision, for example agentic.clawbots.org.",
+      },
     },
     required: ["envelope"],
   },
@@ -97,6 +101,7 @@ export const spec = {
           }],
         },
         maxUsdc: 0.05,
+        expectedResourceHost: "agentic.clawbots.org",
       },
       output: {
         ok: true,
@@ -113,7 +118,7 @@ export const spec = {
         requirements: [{ network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 }],
         warnings: [],
         signerSafety: { signerCalled: false, paymentSubmitted: false, beforeSigningVerdict: "allow", mayInvokeSigner: true },
-        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true },
+        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true, expectedResourceHost: "agentic.clawbots.org", resourceHosts: ["agentic.clawbots.org"] },
       },
     },
   ],

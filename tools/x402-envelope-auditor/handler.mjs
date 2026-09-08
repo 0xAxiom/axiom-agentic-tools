@@ -251,8 +251,19 @@ function hostnameFromResource(value) {
   }
 }
 
+function normalizeExpectedResourceHost(value) {
+  if (value == null || value === "") return null;
+  const raw = String(value).trim().toLowerCase();
+  if (!raw) return null;
+  try {
+    return new URL(raw.includes("://") ? raw : `https://${raw}`).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResourceHost, maxUsdc } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
@@ -269,12 +280,14 @@ export async function handler({ input }) {
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
+  const expectedResourceHostNorm = normalizeExpectedResourceHost(expectedResourceHost);
   const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
     const schemeOk = String(r.scheme || "").toLowerCase() === SUPPORTED_SCHEME;
     const resourceHost = hostnameFromResource(r.resource);
-    return networkOk && assetOk && schemeOk && Boolean(r.payTo) && Boolean(resourceHost);
+    const resourceHostOk = Boolean(resourceHost) && (!expectedResourceHostNorm || resourceHost === expectedResourceHostNorm);
+    return networkOk && assetOk && schemeOk && Boolean(r.payTo) && resourceHostOk;
   });
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
@@ -300,6 +313,8 @@ export async function handler({ input }) {
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
   if (requirements.some(r => r.resource && hostnameFromResource(r.resource) == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (expectedResourceHost && !expectedResourceHostNorm) warnings.push("expectedResourceHost could not be parsed");
+  if (expectedResourceHostNorm && requirements.some(r => hostnameFromResource(r.resource) && hostnameFromResource(r.resource) !== expectedResourceHostNorm)) warnings.push("one or more requirement resource hosts differ from expectedResourceHost");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
@@ -344,6 +359,8 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      expectedResourceHost: expectedResourceHostNorm,
+      resourceHosts: unique(requirements.map(r => hostnameFromResource(r.resource))),
       responseIntegrity: responseIntegrity ?? { present: false },
       challengeConsistency,
     },
