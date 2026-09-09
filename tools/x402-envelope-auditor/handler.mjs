@@ -218,6 +218,20 @@ function canonicalJson(value) {
   return JSON.stringify(value ?? null);
 }
 
+function fingerprintRequirement(req) {
+  const bound = {
+    scheme: req.scheme ?? null,
+    network: req.network ?? null,
+    asset: req.asset == null ? null : String(req.asset).toLowerCase(),
+    payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
+    maxAmountRequired: req.maxAmountRequired ?? null,
+    resource: req.resource ?? null,
+    expiresAt: req.expiresAt ?? null,
+    validAfter: req.validAfter ?? null,
+  };
+  return Buffer.from(canonicalJson(bound)).toString("base64url");
+}
+
 function paymentChallengeConsistency(headers = {}) {
   const headerPayloads = [
     ["payment-required", pickHeader(headers, "payment-required")],
@@ -296,6 +310,7 @@ export async function handler({ input }) {
   });
   const cheapestCompatible = compatibleRequirements[0] || null;
   const baseCompatible = networkAssetCompatibleRequirements.length > 0;
+  const requirementFingerprints = requirements.map(fingerprintRequirement);
 
   const hasExplicitBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
   const withinBudget = hasExplicitBudget
@@ -361,6 +376,7 @@ export async function handler({ input }) {
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedResourceHost: expectedResourceHostNorm,
       resourceHosts: unique(requirements.map(r => hostnameFromResource(r.resource))),
+      requirementFingerprints,
       responseIntegrity: responseIntegrity ?? { present: false },
       challengeConsistency,
     },
