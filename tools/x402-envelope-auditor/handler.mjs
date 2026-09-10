@@ -326,6 +326,7 @@ export async function handler({ input }) {
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (payTo.length > 1) warnings.push("multiple payTo recipients present; caller must choose one explicit recipient before signing");
   if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
   if (requirements.some(r => r.resource && hostnameFromResource(r.resource) == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (expectedResourceHost && !expectedResourceHostNorm) warnings.push("expectedResourceHost could not be parsed");
@@ -347,6 +348,7 @@ export async function handler({ input }) {
   let decision = "deny";
   if (baseCompatible && withinBudget === true && cheapestCompatible?.usdc != null) decision = "allow";
   else if (baseCompatible) decision = "review";
+  if (decision === "allow" && payTo.length > 1) decision = "review";
 
   return {
     ok: decision === "allow",
