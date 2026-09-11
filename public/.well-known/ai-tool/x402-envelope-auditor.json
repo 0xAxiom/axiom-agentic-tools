@@ -50,6 +50,11 @@
       "expectedResourceHost": {
         "type": "string",
         "description": "Optional host the x402 resource binding must match before any allow decision, for example agentic.clawbots.org."
+      },
+      "expectedPayTo": {
+        "type": "string",
+        "pattern": "^0x[a-fA-F0-9]{40}$",
+        "description": "Optional expected payTo EVM address. If provided, no requirement can be allowed until its payTo matches this address exactly."
       }
     },
     "required": [
@@ -165,5 +170,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-bcd4bde94f2a0eafde0610bc73bcf55ff239d7de38640008c3bf766516474ffa"
+  "manifestHash": "sha256-d352f67aff9f24623152262e16971ab6d51ac540342060e6051e15a744339a09"
 }

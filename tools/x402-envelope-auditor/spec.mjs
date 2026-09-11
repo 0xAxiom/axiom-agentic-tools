@@ -45,6 +45,11 @@ export const spec = {
         type: "string",
         description: "Optional host the x402 resource binding must match before any allow decision, for example agentic.clawbots.org.",
       },
+      expectedPayTo: {
+        type: "string",
+        pattern: "^0x[a-fA-F0-9]{40}$",
+        description: "Optional expected payTo EVM address. If provided, no requirement can be allowed until its payTo matches this address exactly.",
+      },
     },
     required: ["envelope"],
   },
@@ -102,6 +107,7 @@ export const spec = {
         },
         maxUsdc: 0.05,
         expectedResourceHost: "agentic.clawbots.org",
+        expectedPayTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
       },
       output: {
         ok: true,
@@ -118,7 +124,7 @@ export const spec = {
         requirements: [{ network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 }],
         warnings: [],
         signerSafety: { signerCalled: false, paymentSubmitted: false, beforeSigningVerdict: "allow", mayInvokeSigner: true },
-        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true, expectedResourceHost: "agentic.clawbots.org", resourceHosts: ["agentic.clawbots.org"] },
+        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true, expectedPayTo: "0x523eff3db03938eaa31a5a6fbd41e3b9d23edde5", expectedResourceHost: "agentic.clawbots.org", resourceHosts: ["agentic.clawbots.org"] },
       },
     },
   ],
