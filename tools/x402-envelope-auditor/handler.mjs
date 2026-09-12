@@ -6,6 +6,8 @@
  * an agent can decide whether a paid call is structurally safe.
  */
 
+import { createHash } from "node:crypto";
+
 import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
@@ -218,8 +220,8 @@ function canonicalJson(value) {
   return JSON.stringify(value ?? null);
 }
 
-function fingerprintRequirement(req) {
-  const bound = {
+function signingBoundRequirementFields(req) {
+  return {
     scheme: req.scheme ?? null,
     network: req.network ?? null,
     asset: req.asset == null ? null : String(req.asset).toLowerCase(),
@@ -229,7 +231,14 @@ function fingerprintRequirement(req) {
     expiresAt: req.expiresAt ?? null,
     validAfter: req.validAfter ?? null,
   };
-  return Buffer.from(canonicalJson(bound)).toString("base64url");
+}
+
+function fingerprintRequirement(req) {
+  return Buffer.from(canonicalJson(signingBoundRequirementFields(req))).toString("base64url");
+}
+
+function hashRequirement(req) {
+  return createHash("sha256").update(canonicalJson(signingBoundRequirementFields(req))).digest("hex");
 }
 
 function paymentChallengeConsistency(headers = {}) {
@@ -319,6 +328,7 @@ export async function handler({ input }) {
   const cheapestCompatible = compatibleRequirements[0] || null;
   const baseCompatible = networkAssetCompatibleRequirements.length > 0;
   const requirementFingerprints = requirements.map(fingerprintRequirement);
+  const requirementHashesSha256 = requirements.map(hashRequirement);
 
   const hasExplicitBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
   const withinBudget = hasExplicitBudget
@@ -390,6 +400,8 @@ export async function handler({ input }) {
       expectedResourceHost: expectedResourceHostNorm,
       resourceHosts: unique(requirements.map(r => hostnameFromResource(r.resource))),
       requirementFingerprints,
+      requirementHashesSha256,
+      requirementFingerprintAlgorithm: "canonical-json signing-bound-fields + sha256",
       responseIntegrity: responseIntegrity ?? { present: false },
       challengeConsistency,
     },
