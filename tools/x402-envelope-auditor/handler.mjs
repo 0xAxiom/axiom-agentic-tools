@@ -241,7 +241,22 @@ function hashRequirement(req) {
   return createHash("sha256").update(canonicalJson(signingBoundRequirementFields(req))).digest("hex");
 }
 
-function paymentChallengeConsistency(headers = {}) {
+function challengeVersionFromPayload(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value.x402Version ?? value.version ?? value.x402?.version ?? null;
+}
+
+function challengeRequirementsFingerprint(value) {
+  if (!value || typeof value !== "object") return null;
+  if (Array.isArray(value)) return canonicalJson(value);
+  if (Array.isArray(value.accepts)) return canonicalJson(value.accepts);
+  if (Array.isArray(value.paymentRequirements)) return canonicalJson(value.paymentRequirements);
+  if (Array.isArray(value.requirements)) return canonicalJson(value.requirements);
+  if (Array.isArray(value.x402?.paymentRequirements)) return canonicalJson(value.x402.paymentRequirements);
+  return null;
+}
+
+function paymentChallengeConsistency(headers = {}, bodyPayload = null) {
   const headerPayloads = [
     ["payment-required", pickHeader(headers, "payment-required")],
     ["x-payment-required", pickHeader(headers, "x-payment-required")],
@@ -249,17 +264,24 @@ function paymentChallengeConsistency(headers = {}) {
   ].filter(([, value]) => value);
   const headerNames = headerPayloads.map(([name]) => name);
   const parsed = headerPayloads.map(([name, value]) => ({ name, parsed: parseMaybeJson(value) }));
-  const fingerprints = new Set(parsed.map(({ parsed: value }) => canonicalJson(value)));
+  const fingerprints = new Set(parsed.map(({ parsed: value }) => challengeRequirementsFingerprint(value)).filter(Boolean));
+  const bodyFingerprint = challengeRequirementsFingerprint(bodyPayload);
   const versionHeader = pickHeader(headers, "x-402-version");
+  const payloadVersions = unique(parsed.map(({ parsed: value }) => challengeVersionFromPayload(value)).concat([challengeVersionFromPayload(bodyPayload)]));
   const mismatches = [];
   if (fingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
   if (versionHeader != null && String(versionHeader).trim() !== "2") mismatches.push("x-402-version header is not 2");
+  if (bodyFingerprint && fingerprints.size > 0 && !fingerprints.has(bodyFingerprint)) mismatches.push("payment challenge body disagrees with header challenge");
+  if (versionHeader != null && payloadVersions.some(version => String(version).trim() !== String(versionHeader).trim())) mismatches.push("payment challenge payload version disagrees with x-402-version header");
+  if (payloadVersions.length > 1) mismatches.push("payment challenge payload versions disagree");
   return {
     headerNames,
     primaryHeaderPresent: headerNames.includes("payment-required"),
     legacyMirrorPresent: headerNames.includes("x-payment-required") || headerNames.includes("x-402-payment-required"),
     versionHeaderPresent: versionHeader != null,
     versionHeader: versionHeader == null ? null : String(versionHeader),
+    payloadVersions,
+    bodyMirrorPresent: Boolean(bodyFingerprint),
     parsedHeaderCount: parsed.filter(({ parsed: value }) => value && typeof value === "object").length,
     mismatches,
   };
@@ -296,7 +318,7 @@ export async function handler({ input }) {
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
-  const challengeConsistency = paymentChallengeConsistency(headers);
+  const challengeConsistency = paymentChallengeConsistency(headers, parsedEnvelope);
   const rawRequirements = firstRequirementArray(candidates);
   const requirements = rawRequirements.map(normalizeRequirement).filter(Boolean);
   const responseIntegrity = findResponseIntegrityMetadata(parsedEnvelope) ?? findResponseIntegrityInRequirements(rawRequirements);
