@@ -204,6 +204,7 @@ function normalizeRequirement(req) {
     validAfterMs,
     expired: expiresAtMs == null ? null : expiresAtMs <= nowMs,
     notYetValid: validAfterMs == null ? null : validAfterMs > nowMs,
+    invalidTimingWindow: expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs,
     rawKeys: Object.keys(req).sort(),
   };
 }
@@ -342,7 +343,7 @@ export async function handler({ input }) {
     const payToOk = Boolean(r.payTo) && (!expectedPayToNorm || String(r.payTo).toLowerCase() === expectedPayToNorm);
     return networkOk && assetOk && schemeOk && payToOk && resourceHostOk;
   });
-  const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true).sort((a, b) => {
+  const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true && r.invalidTimingWindow !== true).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
     return aPrice - bPrice;
@@ -377,6 +378,7 @@ export async function handler({ input }) {
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
+  if (requirements.some(r => r.invalidTimingWindow === true)) warnings.push("one or more requirements have validAfter greater than or equal to expiresAt");
   if (!hasExplicitBudget) warnings.push("maxUsdc budget is required before any allow decision");
   if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
   if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
@@ -421,6 +423,7 @@ export async function handler({ input }) {
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,
       resourceHosts: unique(requirements.map(r => hostnameFromResource(r.resource))),
+      invalidTimingWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,
       requirementFingerprints,
       requirementHashesSha256,
       requirementFingerprintAlgorithm: "canonical-json signing-bound-fields + sha256",
