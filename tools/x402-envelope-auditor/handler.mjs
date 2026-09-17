@@ -10,7 +10,17 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const SUPPORTED_SCHEME = "exact";
 
+function normalizeNetworkHint(value) {
+  if (value == null || value === "") return null;
+  const raw = String(value).trim().toLowerCase();
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) return `eip155:${raw}`;
+  if (raw.startsWith("eip155:")) return raw;
+  if (raw === "base") return "eip155:8453";
+  return raw;
+}
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
   const trimmed = value.trim();
@@ -87,12 +97,12 @@ function atomicUsdcToDecimal(amount) {
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
-  const network = req.network ?? req.chain ?? null;
+  const network = normalizeNetworkHint(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null);
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
   return {
     scheme: scheme == null ? null : String(scheme),
-    network: network == null ? null : String(network),
+    network,
     asset: asset == null ? null : String(asset),
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: rawAmount == null ? null : String(rawAmount),
@@ -120,10 +130,11 @@ export async function handler({ input }) {
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
-  const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
+  const expectedNetworkNorm = normalizeNetworkHint(expectedNetwork) ?? String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const compatibleRequirements = requirements.filter(r => {
-    const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
+    const networkNorm = normalizeNetworkHint(r.network) ?? String(r.network || "").toLowerCase();
+    const networkOk = networkNorm === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(networkNorm);
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
     return networkOk && assetOk;
   }).sort((a, b) => {
