@@ -1,7 +1,7 @@
 export const spec = {
   slug: "x402-envelope-auditor",
   name: "x402 Envelope Auditor",
-  version: "1.0.0",
+  version: "1.0.1",
   category: "agent-builder-tooling",
   description:
     "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, expired, future-valid, inverted timing-window, or non-Base quotes. $0.01/call.",

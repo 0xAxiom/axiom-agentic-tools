@@ -165,6 +165,14 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function normalizeNetwork(value) {
+  if (value == null || value === "") return null;
+  const s = String(value).trim().toLowerCase();
+  if (BASE_NETWORK_ALIASES.has(s)) return "eip155:8453";
+  if (/^\d+$/.test(s)) return `eip155:${s}`;
+  return s;
+}
+
 function parseTimeMs(value) {
   if (value == null || value === "") return null;
   if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
@@ -181,7 +189,7 @@ function parseTimeMs(value) {
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
-  const network = req.network ?? req.chain ?? null;
+  const network = normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null);
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
@@ -191,7 +199,7 @@ function normalizeRequirement(req) {
   const validAfterMs = parseTimeMs(validAfter);
   return {
     scheme: scheme == null ? null : String(scheme),
-    network: network == null ? null : String(network),
+    network,
     asset: asset == null ? null : String(asset),
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: rawAmount == null ? null : String(rawAmount),
@@ -224,7 +232,7 @@ function canonicalJson(value) {
 function signingBoundRequirementFields(req) {
   return {
     scheme: req.scheme ?? null,
-    network: req.network ?? null,
+    network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
     asset: req.asset == null ? null : String(req.asset).toLowerCase(),
     payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
     maxAmountRequired: req.maxAmountRequired ?? null,
@@ -330,7 +338,7 @@ export async function handler({ input }) {
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
-  const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
+  const expectedNetworkNorm = normalizeNetwork(expectedNetwork) ?? "eip155:8453";
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedResourceHostNorm = normalizeExpectedResourceHost(expectedResourceHost);
   const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
