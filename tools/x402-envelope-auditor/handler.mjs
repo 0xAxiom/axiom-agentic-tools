@@ -335,6 +335,7 @@ export async function handler({ input }) {
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
   const payTo = unique(requirements.map(r => r.payTo));
+  const resourceHosts = unique(requirements.map(r => hostnameFromResource(r.resource)));
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
@@ -380,6 +381,7 @@ export async function handler({ input }) {
   if (expectedPayToNorm && requirements.some(r => r.payTo && String(r.payTo).toLowerCase() !== expectedPayToNorm)) warnings.push("one or more requirement payTo recipients differ from expectedPayTo");
   if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
   if (requirements.some(r => r.resource && hostnameFromResource(r.resource) == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (resourceHosts.length > 1) warnings.push("multiple resource hosts present; caller must choose one explicit endpoint host before signing");
   if (expectedResourceHost && !expectedResourceHostNorm) warnings.push("expectedResourceHost could not be parsed");
   if (expectedResourceHostNorm && requirements.some(r => hostnameFromResource(r.resource) && hostnameFromResource(r.resource) !== expectedResourceHostNorm)) warnings.push("one or more requirement resource hosts differ from expectedResourceHost");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
@@ -430,7 +432,7 @@ export async function handler({ input }) {
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,
-      resourceHosts: unique(requirements.map(r => hostnameFromResource(r.resource))),
+      resourceHosts,
       invalidTimingWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,
       requirementFingerprints,
       requirementHashesSha256,
