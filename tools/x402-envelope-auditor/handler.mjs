@@ -362,6 +362,8 @@ export async function handler({ input }) {
   const baseCompatible = networkAssetCompatibleRequirements.length > 0;
   const requirementFingerprints = requirements.map(fingerprintRequirement);
   const requirementHashesSha256 = requirements.map(hashRequirement);
+  const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
+    && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
 
   const hasExplicitBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
   const withinBudget = hasExplicitBudget
@@ -396,6 +398,7 @@ export async function handler({ input }) {
   if (responseIntegrity?.present && !responseIntegrity.registrationUrl) warnings.push("response-integrity metadata omits registrationUrl");
   if (responseIntegrity?.present && responseIntegrity.signatureSchemes.length === 0) warnings.push("response-integrity metadata omits signatureSchemes");
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
+  if (responseIntegrityIncomplete) warnings.push("response-integrity metadata must be complete before any allow decision");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.primaryHeaderPresent) warnings.push("x402 header evidence omits header-native payment-required challenge");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.legacyMirrorPresent) warnings.push("x402 header evidence omits legacy x-payment-required mirror");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.versionHeaderPresent) warnings.push("x402 header evidence omits x-402-version header");
@@ -406,6 +409,7 @@ export async function handler({ input }) {
   else if (baseCompatible) decision = "review";
   if (decision === "allow" && payTo.length > 1) decision = "review";
   if (decision === "allow" && invalidExpectedBinding) decision = "review";
+  if (decision === "allow" && responseIntegrityIncomplete) decision = "review";
 
   return {
     ok: decision === "allow",
@@ -437,6 +441,7 @@ export async function handler({ input }) {
       expectedResourceHost: expectedResourceHostNorm,
       resourceHosts,
       invalidTimingWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,
+      responseIntegrityIncomplete,
       requirementFingerprints,
       requirementHashesSha256,
       requirementFingerprintAlgorithm: "canonical-json signing-bound-fields + sha256",
