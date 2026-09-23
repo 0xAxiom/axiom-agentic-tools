@@ -230,6 +230,8 @@ function canonicalJson(value) {
 }
 
 function signingBoundRequirementFields(req) {
+  const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
+  const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
   return {
     scheme: req.scheme ?? null,
     network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
@@ -237,8 +239,8 @@ function signingBoundRequirementFields(req) {
     payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
     maxAmountRequired: req.maxAmountRequired ?? null,
     resource: req.resource ?? null,
-    expiresAt: req.expiresAt ?? null,
-    validAfter: req.validAfter ?? null,
+    expiresAt,
+    validAfter,
   };
 }
 
