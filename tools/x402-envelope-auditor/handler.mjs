@@ -368,6 +368,13 @@ export async function handler({ input }) {
   const requirementHashesSha256 = requirements.map(hashRequirement);
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
     && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
+  const headerEvidencePresent = challengeConsistency.headerNames.length > 0;
+  const challengeIntegrityIncomplete = headerEvidencePresent && (
+    !challengeConsistency.primaryHeaderPresent
+    || !challengeConsistency.legacyMirrorPresent
+    || !challengeConsistency.versionHeaderPresent
+    || challengeConsistency.mismatches.length > 0
+  );
 
   const hasExplicitBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
   const withinBudget = hasExplicitBudget
@@ -415,6 +422,7 @@ export async function handler({ input }) {
   if (decision === "allow" && resourceHostDrift) decision = "review";
   if (decision === "allow" && invalidExpectedBinding) decision = "review";
   if (decision === "allow" && responseIntegrityIncomplete) decision = "review";
+  if (decision === "allow" && challengeIntegrityIncomplete) decision = "review";
 
   return {
     ok: decision === "allow",
@@ -448,6 +456,7 @@ export async function handler({ input }) {
       resourceHostDrift,
       invalidTimingWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,
       responseIntegrityIncomplete,
+      challengeIntegrityIncomplete,
       requirementFingerprints,
       requirementHashesSha256,
       requirementFingerprintAlgorithm: "canonical-json signing-bound-fields + sha256",
