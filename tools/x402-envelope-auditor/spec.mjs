@@ -24,7 +24,7 @@ export const spec = {
       },
       headers: {
         type: "object",
-        description: "Optional response headers. Header values may include payment-required JSON or base64 encoded JSON.",
+        description: "Optional response headers. Header values may include payment-required JSON or base64 encoded JSON. May be supplied without envelope when the caller only captured headers.",
       },
       expectedNetwork: {
         type: "string",
@@ -51,7 +51,7 @@ export const spec = {
         description: "Optional expected payTo EVM address. If provided, no requirement can be allowed until its payTo matches this address exactly.",
       },
     },
-    required: ["envelope"],
+    anyOf: [{ required: ["envelope"] }, { required: ["headers"] }],
   },
   outputSchema: {
     type: "object",

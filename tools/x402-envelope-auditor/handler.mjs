@@ -327,7 +327,8 @@ function normalizeExpectedPayTo(value) {
 
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResourceHost, expectedPayTo, maxUsdc } = input || {};
-  if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
+  const hasHeaderEvidence = headers && typeof headers === "object" && !Array.isArray(headers) && Object.keys(headers).length > 0;
+  if (envelope == null && !hasHeaderEvidence) throw new AgenticToolError("bad_input", "provide envelope or payment challenge headers");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
   const challengeConsistency = paymentChallengeConsistency(headers, parsedEnvelope);

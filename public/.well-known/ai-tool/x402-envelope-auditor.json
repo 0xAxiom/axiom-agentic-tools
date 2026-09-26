@@ -30,7 +30,7 @@
       },
       "headers": {
         "type": "object",
-        "description": "Optional response headers. Header values may include payment-required JSON or base64 encoded JSON."
+        "description": "Optional response headers. Header values may include payment-required JSON or base64 encoded JSON. May be supplied without envelope when the caller only captured headers."
       },
       "expectedNetwork": {
         "type": "string",
@@ -57,8 +57,17 @@
         "description": "Optional expected payTo EVM address. If provided, no requirement can be allowed until its payTo matches this address exactly."
       }
     },
-    "required": [
-      "envelope"
+    "anyOf": [
+      {
+        "required": [
+          "envelope"
+        ]
+      },
+      {
+        "required": [
+          "headers"
+        ]
+      }
     ]
   },
   "outputSchema": {
@@ -170,5 +179,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-e2386e70f97c64449b06dc414bedb04e4a50bee5213e67d8c29b7e8feaa46a04"
+  "manifestHash": "sha256-c20f4cc40d3331c6bfb3dcae656e1ee7e9808c2260a02f9aa56b4888b270b87a"
 }
