@@ -381,12 +381,13 @@ export async function handler({ input }) {
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
     && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
   const headerEvidencePresent = challengeConsistency.headerNames.length > 0;
-  const challengeIntegrityIncomplete = headerEvidencePresent && (
+  const nonV2PayloadVersionPresent = challengeConsistency.payloadVersions.some(version => String(version).trim() !== "2");
+  const challengeIntegrityIncomplete = (headerEvidencePresent && (
     !challengeConsistency.primaryHeaderPresent
     || !challengeConsistency.legacyMirrorPresent
     || !challengeConsistency.versionHeaderPresent
     || challengeConsistency.mismatches.length > 0
-  );
+  )) || nonV2PayloadVersionPresent;
 
   const hasExplicitBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
   const withinBudget = hasExplicitBudget
@@ -425,6 +426,7 @@ export async function handler({ input }) {
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.primaryHeaderPresent) warnings.push("x402 header evidence omits header-native payment-required challenge");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.legacyMirrorPresent) warnings.push("x402 header evidence omits legacy x-payment-required mirror");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.versionHeaderPresent) warnings.push("x402 header evidence omits x-402-version header");
+  if (nonV2PayloadVersionPresent) warnings.push("payment challenge payload version is not x402 v2");
   warnings.push(...challengeConsistency.mismatches);
 
   let decision = "deny";
