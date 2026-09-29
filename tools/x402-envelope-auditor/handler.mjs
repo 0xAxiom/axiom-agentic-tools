@@ -13,6 +13,7 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 const SUPPORTED_SCHEME = "exact";
+const NEAR_EXPIRY_MS = 60_000;
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -375,6 +376,8 @@ export async function handler({ input }) {
     return aPrice - bPrice;
   });
   const cheapestCompatible = compatibleRequirements[0] || null;
+  const nearExpiryCount = requirements.filter(r => r.expiresAtMs != null && r.expired === false && r.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS).length;
+  const cheapestCompatibleNearExpiry = Boolean(cheapestCompatible?.expiresAtMs != null && cheapestCompatible.expired === false && cheapestCompatible.expiresAtMs - Date.now() <= NEAR_EXPIRY_MS);
   const baseCompatible = networkAssetCompatibleRequirements.length > 0;
   const requirementFingerprints = requirements.map(fingerprintRequirement);
   const requirementHashesSha256 = requirements.map(hashRequirement);
@@ -413,6 +416,7 @@ export async function handler({ input }) {
   if (expectedResourceHostNorm && requirements.some(r => hostnameFromResource(r.resource) && hostnameFromResource(r.resource) !== expectedResourceHostNorm)) warnings.push("one or more requirement resource hosts differ from expectedResourceHost");
   if (invalidExpectedBinding) warnings.push("invalid expectedPayTo or expectedResourceHost prevents an allow decision");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
+  if (nearExpiryCount > 0) warnings.push("one or more requirements expire within 60 seconds");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
   if (requirements.some(r => r.notYetValid === true)) warnings.push("one or more requirements are not valid yet");
   if (requirements.some(r => r.notYetValid === null && r.validAfter != null)) warnings.push("one or more requirement validAfter values could not be parsed");
@@ -437,6 +441,7 @@ export async function handler({ input }) {
   if (decision === "allow" && invalidExpectedBinding) decision = "review";
   if (decision === "allow" && responseIntegrityIncomplete) decision = "review";
   if (decision === "allow" && challengeIntegrityIncomplete) decision = "review";
+  if (decision === "allow" && cheapestCompatibleNearExpiry) decision = "review";
 
   return {
     ok: decision === "allow",
@@ -468,6 +473,8 @@ export async function handler({ input }) {
       expectedResourceHost: expectedResourceHostNorm,
       resourceHosts,
       resourceHostDrift,
+      nearExpiryCount,
+      cheapestCompatibleNearExpiry,
       invalidTimingWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,
       responseIntegrityIncomplete,
       challengeIntegrityIncomplete,
