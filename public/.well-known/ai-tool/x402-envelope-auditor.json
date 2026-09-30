@@ -3,7 +3,7 @@
   "slug": "x402-envelope-auditor",
   "name": "x402 Envelope Auditor",
   "version": "1.0.1",
-  "description": "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, expired, future-valid, inverted timing-window, header/body challenge drift, or non-Base quotes. $0.01/call.",
+  "description": "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, host/path binding mismatch, expired, future-valid, inverted timing-window, header/body challenge drift, or non-Base quotes. $0.01/call.",
   "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/x402-envelope-auditor.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
@@ -50,6 +50,10 @@
       "expectedResourceHost": {
         "type": "string",
         "description": "Optional host the x402 resource binding must match before any allow decision, for example agentic.clawbots.org."
+      },
+      "expectedResourcePath": {
+        "type": "string",
+        "description": "Optional path plus query the x402 resource binding must match before any allow decision, for example /api/x402-envelope-auditor."
       },
       "expectedPayTo": {
         "type": "string",
@@ -179,5 +183,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-c20f4cc40d3331c6bfb3dcae656e1ee7e9808c2260a02f9aa56b4888b270b87a"
+  "manifestHash": "sha256-5cc9b14ccac28382807b8236ccf4277d56f81075f77217650ff0e989edc42e40"
 }

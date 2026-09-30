@@ -320,12 +320,34 @@ function hostnameFromResource(value) {
   }
 }
 
+function pathFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    const url = new URL(String(value));
+    return `${url.pathname || "/"}${url.search || ""}`;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeExpectedResourceHost(value) {
   if (value == null || value === "") return null;
   const raw = String(value).trim().toLowerCase();
   if (!raw) return null;
   try {
     return new URL(raw.includes("://") ? raw : `https://${raw}`).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function normalizeExpectedResourcePath(value) {
+  if (value == null || value === "") return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.includes("://") ? raw : `https://example.invalid${raw.startsWith("/") ? raw : `/${raw}`}`);
+    return `${url.pathname || "/"}${url.search || ""}`;
   } catch {
     return null;
   }
@@ -338,7 +360,7 @@ function normalizeExpectedPayTo(value) {
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResourceHost, expectedPayTo, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResourceHost, expectedResourcePath, expectedPayTo, maxUsdc } = input || {};
   const hasHeaderEvidence = headers && typeof headers === "object" && !Array.isArray(headers) && Object.keys(headers).length > 0;
   if (envelope == null && !hasHeaderEvidence) throw new AgenticToolError("bad_input", "provide envelope or payment challenge headers");
 
@@ -352,23 +374,28 @@ export async function handler({ input }) {
   const schemes = unique(requirements.map(r => r.scheme));
   const payTo = unique(requirements.map(r => r.payTo));
   const resourceHosts = unique(requirements.map(r => hostnameFromResource(r.resource)));
+  const resourcePaths = unique(requirements.map(r => pathFromResource(r.resource)));
   const resourceHostDrift = resourceHosts.length > 1;
+  const resourcePathDrift = resourcePaths.length > 1;
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
   const expectedNetworkNorm = normalizeNetwork(expectedNetwork) ?? "eip155:8453";
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedResourceHostNorm = normalizeExpectedResourceHost(expectedResourceHost);
+  const expectedResourcePathNorm = normalizeExpectedResourcePath(expectedResourcePath);
   const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
-  const invalidExpectedBinding = Boolean(expectedPayTo && !expectedPayToNorm) || Boolean(expectedResourceHost && !expectedResourceHostNorm);
+  const invalidExpectedBinding = Boolean(expectedPayTo && !expectedPayToNorm) || Boolean(expectedResourceHost && !expectedResourceHostNorm) || Boolean(expectedResourcePath && !expectedResourcePathNorm);
   const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
     const schemeOk = String(r.scheme || "").toLowerCase() === SUPPORTED_SCHEME;
     const resourceHost = hostnameFromResource(r.resource);
+    const resourcePath = pathFromResource(r.resource);
     const resourceHostOk = Boolean(resourceHost) && (!expectedResourceHostNorm || resourceHost === expectedResourceHostNorm);
+    const resourcePathOk = Boolean(resourcePath) && (!expectedResourcePathNorm || resourcePath === expectedResourcePathNorm);
     const payToOk = Boolean(r.payTo) && (!expectedPayToNorm || String(r.payTo).toLowerCase() === expectedPayToNorm);
-    return networkOk && assetOk && schemeOk && payToOk && resourceHostOk;
+    return networkOk && assetOk && schemeOk && payToOk && resourceHostOk && resourcePathOk;
   });
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true && r.invalidTimingWindow !== true).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
@@ -412,9 +439,12 @@ export async function handler({ input }) {
   if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
   if (requirements.some(r => r.resource && hostnameFromResource(r.resource) == null)) warnings.push("one or more requirement resource URLs could not be parsed");
   if (resourceHostDrift) warnings.push("multiple resource hosts present; caller must choose one explicit endpoint host before signing");
+  if (resourcePathDrift) warnings.push("multiple resource paths present; caller must choose one explicit endpoint path before signing");
   if (expectedResourceHost && !expectedResourceHostNorm) warnings.push("expectedResourceHost could not be parsed");
   if (expectedResourceHostNorm && requirements.some(r => hostnameFromResource(r.resource) && hostnameFromResource(r.resource) !== expectedResourceHostNorm)) warnings.push("one or more requirement resource hosts differ from expectedResourceHost");
-  if (invalidExpectedBinding) warnings.push("invalid expectedPayTo or expectedResourceHost prevents an allow decision");
+  if (expectedResourcePath && !expectedResourcePathNorm) warnings.push("expectedResourcePath could not be parsed");
+  if (expectedResourcePathNorm && requirements.some(r => pathFromResource(r.resource) && pathFromResource(r.resource) !== expectedResourcePathNorm)) warnings.push("one or more requirement resource paths differ from expectedResourcePath");
+  if (invalidExpectedBinding) warnings.push("invalid expectedPayTo, expectedResourceHost, or expectedResourcePath prevents an allow decision");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (nearExpiryCount > 0) warnings.push("one or more requirements expire within 60 seconds");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
@@ -438,6 +468,7 @@ export async function handler({ input }) {
   else if (baseCompatible) decision = "review";
   if (decision === "allow" && payTo.length > 1) decision = "review";
   if (decision === "allow" && resourceHostDrift) decision = "review";
+  if (decision === "allow" && resourcePathDrift) decision = "review";
   if (decision === "allow" && invalidExpectedBinding) decision = "review";
   if (decision === "allow" && responseIntegrityIncomplete) decision = "review";
   if (decision === "allow" && challengeIntegrityIncomplete) decision = "review";
@@ -471,8 +502,11 @@ export async function handler({ input }) {
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,
+      expectedResourcePath: expectedResourcePathNorm,
       resourceHosts,
+      resourcePaths,
       resourceHostDrift,
+      resourcePathDrift,
       nearExpiryCount,
       cheapestCompatibleNearExpiry,
       invalidTimingWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,

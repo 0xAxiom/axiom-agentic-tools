@@ -4,7 +4,7 @@ export const spec = {
   version: "1.0.1",
   category: "agent-builder-tooling",
   description:
-    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, expired, future-valid, inverted timing-window, header/body challenge drift, or non-Base quotes. $0.01/call.",
+    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, host/path binding mismatch, expired, future-valid, inverted timing-window, header/body challenge drift, or non-Base quotes. $0.01/call.",
   agentReadableSummary:
     "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, cheapest compatible Base-USDC quote, no-signer spend decision, and warnings before paying.",
   priceUsd: 0.01,
@@ -44,6 +44,10 @@ export const spec = {
       expectedResourceHost: {
         type: "string",
         description: "Optional host the x402 resource binding must match before any allow decision, for example agentic.clawbots.org.",
+      },
+      expectedResourcePath: {
+        type: "string",
+        description: "Optional path plus query the x402 resource binding must match before any allow decision, for example /api/x402-envelope-auditor.",
       },
       expectedPayTo: {
         type: "string",
@@ -107,6 +111,7 @@ export const spec = {
         },
         maxUsdc: 0.05,
         expectedResourceHost: "agentic.clawbots.org",
+        expectedResourcePath: "/api/x402-envelope-auditor",
         expectedPayTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
       },
       output: {
@@ -124,7 +129,7 @@ export const spec = {
         requirements: [{ network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 }],
         warnings: [],
         signerSafety: { signerCalled: false, paymentSubmitted: false, beforeSigningVerdict: "allow", mayInvokeSigner: true },
-        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true, expectedPayTo: "0x523eff3db03938eaa31a5a6fbd41e3b9d23edde5", expectedResourceHost: "agentic.clawbots.org", resourceHosts: ["agentic.clawbots.org"] },
+        evidence: { sources: ["envelope.accepts"], headerNames: [], parsedJson: true, expectedPayTo: "0x523eff3db03938eaa31a5a6fbd41e3b9d23edde5", expectedResourceHost: "agentic.clawbots.org", expectedResourcePath: "/api/x402-envelope-auditor", resourceHosts: ["agentic.clawbots.org"] },
       },
     },
   ],
