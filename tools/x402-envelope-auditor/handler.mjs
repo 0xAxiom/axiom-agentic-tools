@@ -177,6 +177,12 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function sumUsdc(values) {
+  const amounts = values.filter(v => typeof v === "number" && Number.isFinite(v));
+  if (amounts.length === 0) return null;
+  return Number(amounts.reduce((sum, value) => sum + value, 0).toFixed(6));
+}
+
 function normalizeNetwork(value) {
   if (value == null || value === "") return null;
   const s = String(value).trim().toLowerCase();
@@ -379,6 +385,7 @@ export async function handler({ input }) {
   const resourcePathDrift = resourcePaths.length > 1;
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
+  const totalQuotedUsdc = sumUsdc(requirements.map(r => r.usdc));
 
   const expectedNetworkNorm = normalizeNetwork(expectedNetwork) ?? "eip155:8453";
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
@@ -483,6 +490,7 @@ export async function handler({ input }) {
     payTo,
     cheapestUsdc,
     mostExpensiveUsdc,
+    totalQuotedUsdc,
     cheapestCompatible,
     baseCompatible,
     withinBudget,
@@ -508,6 +516,7 @@ export async function handler({ input }) {
       resourceHostDrift,
       resourcePathDrift,
       nearExpiryCount,
+      totalQuotedUsdc,
       cheapestCompatibleNearExpiry,
       invalidTimingWindowCount: requirements.filter(r => r.invalidTimingWindow === true).length,
       responseIntegrityIncomplete,
