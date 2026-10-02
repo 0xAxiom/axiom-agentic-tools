@@ -251,12 +251,13 @@ function canonicalJson(value) {
 function signingBoundRequirementFields(req) {
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
   const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
+  const amount = req.maxAmountRequired ?? req.amount ?? req.price ?? req.maxAmount ?? null;
   return {
     scheme: req.scheme ?? null,
     network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
     asset: req.asset == null ? null : String(req.asset).toLowerCase(),
     payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
-    maxAmountRequired: req.maxAmountRequired ?? null,
+    maxAmountRequired: amount,
     resource: req.resource ?? null,
     expiresAt,
     validAfter,
