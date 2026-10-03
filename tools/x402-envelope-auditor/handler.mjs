@@ -38,6 +38,12 @@ function parseMaybeJson(value) {
   return trimmed;
 }
 
+function parseHeaderChallenge(value) {
+  const parsed = parseMaybeJson(value);
+  const rawJson = typeof value === "string" && /^[\s]*[{[]/.test(value) && parsed && typeof parsed === "object";
+  return { parsed, rawJson };
+}
+
 function headerEntries(headers) {
   if (!headers || typeof headers !== "object" || Array.isArray(headers)) return [];
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
@@ -125,10 +131,13 @@ function collectCandidates(envelope, headers) {
   const sources = [];
   const parsedEnvelope = parseMaybeJson(envelope);
   const headerObjects = [];
+  const rawJsonHeaderNames = [];
 
   for (const [name, value] of headerEntries(headers)) {
     if (["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment")) {
-      headerObjects.push({ name, parsed: parseMaybeJson(value) });
+      const challenge = parseHeaderChallenge(value);
+      if (challenge.rawJson) rawJsonHeaderNames.push(name);
+      headerObjects.push({ name, parsed: challenge.parsed });
     }
   }
 
@@ -154,7 +163,7 @@ function collectCandidates(envelope, headers) {
     }
   }
 
-  return { candidates, sources: [...new Set(sources)], parsedEnvelope };
+  return { candidates, sources: [...new Set(sources)], parsedEnvelope, rawJsonHeaderNames };
 }
 
 function firstRequirementArray(candidates) {
@@ -371,7 +380,7 @@ export async function handler({ input }) {
   const hasHeaderEvidence = headers && typeof headers === "object" && !Array.isArray(headers) && Object.keys(headers).length > 0;
   if (envelope == null && !hasHeaderEvidence) throw new AgenticToolError("bad_input", "provide envelope or payment challenge headers");
 
-  const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
+  const { candidates, sources, parsedEnvelope, rawJsonHeaderNames } = collectCandidates(envelope, headers);
   const challengeConsistency = paymentChallengeConsistency(headers, parsedEnvelope);
   const rawRequirements = firstRequirementArray(candidates);
   const requirements = rawRequirements.map(normalizeRequirement).filter(Boolean);
@@ -466,6 +475,7 @@ export async function handler({ input }) {
   if (responseIntegrity?.present && (!responseIntegrity.hasSignatureInput || !responseIntegrity.hasSignature || !responseIntegrity.hasContentDigest)) warnings.push("response-integrity metadata omits one or more HTTP Message Signatures proof fields");
   if (responseIntegrityIncomplete) warnings.push("response-integrity metadata must be complete before any allow decision");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.primaryHeaderPresent) warnings.push("x402 header evidence omits header-native payment-required challenge");
+  if (rawJsonHeaderNames.length > 0) warnings.push("one or more x402 challenge headers are raw JSON; x402 v2 HTTP transport expects base64 JSON header values");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.legacyMirrorPresent) warnings.push("x402 header evidence omits legacy x-payment-required mirror");
   if (challengeConsistency.headerNames.length > 0 && !challengeConsistency.versionHeaderPresent) warnings.push("x402 header evidence omits x-402-version header");
   if (nonV2PayloadVersionPresent) warnings.push("payment challenge payload version is not x402 v2");
@@ -508,6 +518,7 @@ export async function handler({ input }) {
     evidence: {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
+      rawJsonHeaderNames,
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,

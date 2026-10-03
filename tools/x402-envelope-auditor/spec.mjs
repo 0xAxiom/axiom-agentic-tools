@@ -24,7 +24,7 @@ export const spec = {
       },
       headers: {
         type: "object",
-        description: "Optional response headers. Header values may include payment-required JSON or base64 encoded JSON. May be supplied without envelope when the caller only captured headers.",
+        description: "Optional response headers. x402 v2 header values should be base64 encoded JSON; raw JSON headers are accepted only to warn about stale/non-compliant transport. May be supplied without envelope when the caller only captured headers.",
       },
       expectedNetwork: {
         type: "string",
