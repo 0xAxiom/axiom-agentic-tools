@@ -336,6 +336,15 @@ function hostnameFromResource(value) {
   }
 }
 
+function protocolFromResource(value) {
+  if (value == null || value === "") return null;
+  try {
+    return new URL(String(value)).protocol.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 function pathFromResource(value) {
   if (value == null || value === "") return null;
   try {
@@ -391,8 +400,10 @@ export async function handler({ input }) {
   const payTo = unique(requirements.map(r => r.payTo));
   const resourceHosts = unique(requirements.map(r => hostnameFromResource(r.resource)));
   const resourcePaths = unique(requirements.map(r => pathFromResource(r.resource)));
+  const resourceProtocols = unique(requirements.map(r => protocolFromResource(r.resource)));
   const resourceHostDrift = resourceHosts.length > 1;
   const resourcePathDrift = resourcePaths.length > 1;
+  const insecureResourceBindings = requirements.filter(r => r.resource && protocolFromResource(r.resource) !== "https:").length;
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
   const totalQuotedUsdc = sumUsdc(requirements.map(r => r.usdc));
@@ -409,10 +420,12 @@ export async function handler({ input }) {
     const schemeOk = String(r.scheme || "").toLowerCase() === SUPPORTED_SCHEME;
     const resourceHost = hostnameFromResource(r.resource);
     const resourcePath = pathFromResource(r.resource);
+    const resourceProtocol = protocolFromResource(r.resource);
+    const resourceProtocolOk = resourceProtocol === "https:";
     const resourceHostOk = Boolean(resourceHost) && (!expectedResourceHostNorm || resourceHost === expectedResourceHostNorm);
     const resourcePathOk = Boolean(resourcePath) && (!expectedResourcePathNorm || resourcePath === expectedResourcePathNorm);
     const payToOk = Boolean(r.payTo) && (!expectedPayToNorm || String(r.payTo).toLowerCase() === expectedPayToNorm);
-    return networkOk && assetOk && schemeOk && payToOk && resourceHostOk && resourcePathOk;
+    return networkOk && assetOk && schemeOk && payToOk && resourceProtocolOk && resourceHostOk && resourcePathOk;
   });
   const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true && r.invalidTimingWindow !== true).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
@@ -455,6 +468,7 @@ export async function handler({ input }) {
   if (expectedPayToNorm && requirements.some(r => r.payTo && String(r.payTo).toLowerCase() !== expectedPayToNorm)) warnings.push("one or more requirement payTo recipients differ from expectedPayTo");
   if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
   if (requirements.some(r => r.resource && hostnameFromResource(r.resource) == null)) warnings.push("one or more requirement resource URLs could not be parsed");
+  if (insecureResourceBindings > 0) warnings.push("one or more requirement resource bindings are not HTTPS; do not sign payment for non-HTTPS resources");
   if (resourceHostDrift) warnings.push("multiple resource hosts present; caller must choose one explicit endpoint host before signing");
   if (resourcePathDrift) warnings.push("multiple resource paths present; caller must choose one explicit endpoint path before signing");
   if (expectedResourceHost && !expectedResourceHostNorm) warnings.push("expectedResourceHost could not be parsed");
@@ -525,6 +539,8 @@ export async function handler({ input }) {
       expectedResourcePath: expectedResourcePathNorm,
       resourceHosts,
       resourcePaths,
+      resourceProtocols,
+      insecureResourceBindings,
       resourceHostDrift,
       resourcePathDrift,
       nearExpiryCount,
