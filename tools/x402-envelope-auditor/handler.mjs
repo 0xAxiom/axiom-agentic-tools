@@ -414,6 +414,7 @@ export async function handler({ input }) {
   const expectedResourcePathNorm = normalizeExpectedResourcePath(expectedResourcePath);
   const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
   const invalidExpectedBinding = Boolean(expectedPayTo && !expectedPayToNorm) || Boolean(expectedResourceHost && !expectedResourceHostNorm) || Boolean(expectedResourcePath && !expectedResourcePathNorm);
+  const explicitSignerBindingComplete = Boolean(expectedPayToNorm && expectedResourceHostNorm && expectedResourcePathNorm);
   const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
@@ -476,6 +477,7 @@ export async function handler({ input }) {
   if (expectedResourcePath && !expectedResourcePathNorm) warnings.push("expectedResourcePath could not be parsed");
   if (expectedResourcePathNorm && requirements.some(r => pathFromResource(r.resource) && pathFromResource(r.resource) !== expectedResourcePathNorm)) warnings.push("one or more requirement resource paths differ from expectedResourcePath");
   if (invalidExpectedBinding) warnings.push("invalid expectedPayTo, expectedResourceHost, or expectedResourcePath prevents an allow decision");
+  if (!explicitSignerBindingComplete) warnings.push("expectedPayTo, expectedResourceHost, and expectedResourcePath are required before any allow decision");
   if (requirements.some(r => r.expired === true)) warnings.push("one or more requirements are expired");
   if (nearExpiryCount > 0) warnings.push("one or more requirements expire within 60 seconds");
   if (requirements.some(r => r.expired === null && r.expiresAt != null)) warnings.push("one or more requirement expiry values could not be parsed");
@@ -502,6 +504,7 @@ export async function handler({ input }) {
   if (decision === "allow" && resourceHostDrift) decision = "review";
   if (decision === "allow" && resourcePathDrift) decision = "review";
   if (decision === "allow" && invalidExpectedBinding) decision = "review";
+  if (decision === "allow" && !explicitSignerBindingComplete) decision = "review";
   if (decision === "allow" && responseIntegrityIncomplete) decision = "review";
   if (decision === "allow" && challengeIntegrityIncomplete) decision = "review";
   if (decision === "allow" && cheapestCompatibleNearExpiry) decision = "review";
@@ -537,6 +540,7 @@ export async function handler({ input }) {
       expectedPayTo: expectedPayToNorm,
       expectedResourceHost: expectedResourceHostNorm,
       expectedResourcePath: expectedResourcePathNorm,
+      explicitSignerBindingComplete,
       resourceHosts,
       resourcePaths,
       resourceProtocols,
