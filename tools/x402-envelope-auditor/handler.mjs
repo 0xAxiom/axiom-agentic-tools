@@ -448,7 +448,7 @@ export async function handler({ input }) {
     || !challengeConsistency.legacyMirrorPresent
     || !challengeConsistency.versionHeaderPresent
     || challengeConsistency.mismatches.length > 0
-  )) || nonV2PayloadVersionPresent;
+  )) || nonV2PayloadVersionPresent || rawJsonHeaderNames.length > 0;
 
   const hasExplicitBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc);
   const withinBudget = hasExplicitBudget
