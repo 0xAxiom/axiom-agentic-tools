@@ -134,7 +134,11 @@ function collectCandidates(envelope, headers) {
   const rawJsonHeaderNames = [];
 
   for (const [name, value] of headerEntries(headers)) {
-    if (["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment")) {
+    // Only challenge-bearing response headers can define x402 requirements.
+    // Request payment authorizations such as `x-payment` are deliberately ignored
+    // so a caller cannot accidentally audit its own signed payment payload as if
+    // it were a fresh 402 challenge.
+    if (["payment-required", "x-payment-required", "x-402-payment-required"].includes(name)) {
       const challenge = parseHeaderChallenge(value);
       if (challenge.rawJson) rawJsonHeaderNames.push(name);
       headerObjects.push({ name, parsed: challenge.parsed });
