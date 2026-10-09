@@ -221,6 +221,11 @@ function parseTimeMs(value) {
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
+  const amountAliasMismatch = req.maxAmountRequired != null
+    && req.amount != null
+    && normalizeAtomicAmount(req.maxAmountRequired) != null
+    && normalizeAtomicAmount(req.amount) != null
+    && normalizeAtomicAmount(req.maxAmountRequired) !== normalizeAtomicAmount(req.amount);
   const network = normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null);
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
@@ -235,6 +240,8 @@ function normalizeRequirement(req) {
     asset: asset == null ? null : String(asset),
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: rawAmount == null ? null : String(rawAmount),
+    amount: req.amount == null ? null : String(req.amount),
+    amountAliasMismatch,
     usdc: atomicUsdcToDecimal(rawAmount),
     resource: req.resource ?? null,
     description: req.description ?? null,
@@ -251,6 +258,17 @@ function normalizeRequirement(req) {
 
 function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
+}
+
+function normalizeAtomicAmount(value) {
+  if (value == null) return null;
+  const s = String(value).trim();
+  if (!/^\d+$/.test(s)) return null;
+  try {
+    return BigInt(s).toString();
+  } catch {
+    return null;
+  }
 }
 
 function canonicalJson(value) {
@@ -432,7 +450,7 @@ export async function handler({ input }) {
     const payToOk = Boolean(r.payTo) && (!expectedPayToNorm || String(r.payTo).toLowerCase() === expectedPayToNorm);
     return networkOk && assetOk && schemeOk && payToOk && resourceProtocolOk && resourceHostOk && resourcePathOk;
   });
-  const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true && r.invalidTimingWindow !== true).sort((a, b) => {
+  const compatibleRequirements = networkAssetCompatibleRequirements.filter(r => r.expired !== true && r.notYetValid !== true && r.invalidTimingWindow !== true && r.amountAliasMismatch !== true).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
     return aPrice - bPrice;
@@ -463,6 +481,7 @@ export async function handler({ input }) {
   if (requirements.length === 0) warnings.push("no payment requirements found");
   if (requirements.some(r => !r.scheme || String(r.scheme).toLowerCase() !== SUPPORTED_SCHEME)) warnings.push("one or more requirements use an unsupported x402 scheme");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
+  if (requirements.some(r => r.amountAliasMismatch === true)) warnings.push("one or more requirements disagree between maxAmountRequired and amount; do not sign until the atomic amount is unambiguous");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
   if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
