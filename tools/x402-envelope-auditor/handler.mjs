@@ -283,6 +283,7 @@ function signingBoundRequirementFields(req) {
   const expiresAt = req.expiresAt ?? req.expires_at ?? req.expiry ?? req.deadline ?? req.validUntil ?? req.extra?.expiresAt ?? req.extra?.expiry ?? null;
   const validAfter = req.validAfter ?? req.valid_after ?? req.notBefore ?? req.not_before ?? req.extra?.validAfter ?? req.extra?.valid_after ?? null;
   const amount = req.maxAmountRequired ?? req.amount ?? req.price ?? req.maxAmount ?? null;
+  const receiverAuthorizer = req.receiverAuthorizer ?? req.receiver_authorizer ?? req.extra?.receiverAuthorizer ?? req.extra?.receiver_authorizer ?? null;
   return {
     scheme: req.scheme ?? null,
     network: normalizeNetwork(req.network ?? req.chain ?? req.chainId ?? req.chain_id ?? null),
@@ -290,6 +291,7 @@ function signingBoundRequirementFields(req) {
     payTo: req.payTo == null ? null : String(req.payTo).toLowerCase(),
     maxAmountRequired: amount,
     resource: req.resource ?? null,
+    receiverAuthorizer: receiverAuthorizer == null ? null : String(receiverAuthorizer).toLowerCase(),
     expiresAt,
     validAfter,
   };
@@ -406,6 +408,12 @@ function normalizeExpectedPayTo(value) {
   return /^0x[a-f0-9]{40}$/.test(normalized) ? normalized : null;
 }
 
+function normalizeReceiverAuthorizer(value) {
+  if (value == null || value === "") return null;
+  const normalized = String(value).trim().toLowerCase();
+  return /^0x[a-f0-9]{40}$/.test(normalized) ? normalized : String(value).trim();
+}
+
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResourceHost, expectedResourcePath, expectedPayTo, maxUsdc } = input || {};
   const hasHeaderEvidence = headers && typeof headers === "object" && !Array.isArray(headers) && Object.keys(headers).length > 0;
@@ -420,6 +428,7 @@ export async function handler({ input }) {
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
   const payTo = unique(requirements.map(r => r.payTo));
+  const receiverAuthorizers = unique(rawRequirements.map(req => normalizeReceiverAuthorizer(req?.receiverAuthorizer ?? req?.receiver_authorizer ?? req?.extra?.receiverAuthorizer ?? req?.extra?.receiver_authorizer)));
   const resourceHosts = unique(requirements.map(r => hostnameFromResource(r.resource)));
   const resourcePaths = unique(requirements.map(r => pathFromResource(r.resource)));
   const resourceProtocols = unique(requirements.map(r => protocolFromResource(r.resource)));
@@ -463,6 +472,7 @@ export async function handler({ input }) {
   const requirementHashesSha256 = requirements.map(hashRequirement);
   const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
     && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
+  const receiverAuthorizerDrift = receiverAuthorizers.length > 1;
   const headerEvidencePresent = challengeConsistency.headerNames.length > 0;
   const nonV2PayloadVersionPresent = challengeConsistency.payloadVersions.some(version => String(version).trim() !== "2");
   const challengeIntegrityIncomplete = (headerEvidencePresent && (
@@ -488,6 +498,7 @@ export async function handler({ input }) {
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (payTo.length > 1) warnings.push("multiple payTo recipients present; caller must choose one explicit recipient before signing");
+  if (receiverAuthorizerDrift) warnings.push("multiple receiverAuthorizer values present; caller must choose one explicit receiver authorizer before signing");
   if (expectedPayTo && !expectedPayToNorm) warnings.push("expectedPayTo must be a 20-byte EVM address");
   if (expectedPayToNorm && requirements.some(r => r.payTo && String(r.payTo).toLowerCase() !== expectedPayToNorm)) warnings.push("one or more requirement payTo recipients differ from expectedPayTo");
   if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
@@ -524,6 +535,7 @@ export async function handler({ input }) {
   if (baseCompatible && withinBudget === true && cheapestCompatible?.usdc != null) decision = "allow";
   else if (baseCompatible) decision = "review";
   if (decision === "allow" && payTo.length > 1) decision = "review";
+  if (decision === "allow" && receiverAuthorizerDrift) decision = "review";
   if (decision === "allow" && resourceHostDrift) decision = "review";
   if (decision === "allow" && resourcePathDrift) decision = "review";
   if (decision === "allow" && invalidExpectedBinding) decision = "review";
@@ -564,6 +576,8 @@ export async function handler({ input }) {
       expectedResourceHost: expectedResourceHostNorm,
       expectedResourcePath: expectedResourcePathNorm,
       explicitSignerBindingComplete,
+      receiverAuthorizers,
+      receiverAuthorizerDrift,
       resourceHosts,
       resourcePaths,
       resourceProtocols,
