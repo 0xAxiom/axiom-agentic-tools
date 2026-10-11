@@ -320,6 +320,21 @@ function challengeRequirementsFingerprint(value) {
   return null;
 }
 
+function resourceUrlFromResource(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "object" && !Array.isArray(value)) {
+    const candidate = value.url ?? value.uri ?? value.href ?? null;
+    return candidate == null ? null : String(candidate);
+  }
+  return String(value);
+}
+
+function resourceMethodFromResource(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const method = value.method ?? value.httpMethod ?? value.verb ?? null;
+  return method == null ? null : String(method).trim().toUpperCase() || null;
+}
+
 function paymentChallengeConsistency(headers = {}, bodyPayload = null) {
   const headerPayloads = [
     ["payment-required", pickHeader(headers, "payment-required")],
@@ -352,27 +367,30 @@ function paymentChallengeConsistency(headers = {}, bodyPayload = null) {
 }
 
 function hostnameFromResource(value) {
-  if (value == null || value === "") return null;
+  const resourceUrl = resourceUrlFromResource(value);
+  if (resourceUrl == null || resourceUrl === "") return null;
   try {
-    return new URL(String(value)).hostname.toLowerCase();
+    return new URL(resourceUrl).hostname.toLowerCase();
   } catch {
     return null;
   }
 }
 
 function protocolFromResource(value) {
-  if (value == null || value === "") return null;
+  const resourceUrl = resourceUrlFromResource(value);
+  if (resourceUrl == null || resourceUrl === "") return null;
   try {
-    return new URL(String(value)).protocol.toLowerCase();
+    return new URL(resourceUrl).protocol.toLowerCase();
   } catch {
     return null;
   }
 }
 
 function pathFromResource(value) {
-  if (value == null || value === "") return null;
+  const resourceUrl = resourceUrlFromResource(value);
+  if (resourceUrl == null || resourceUrl === "") return null;
   try {
-    const url = new URL(String(value));
+    const url = new URL(resourceUrl);
     return `${url.pathname || "/"}${url.search || ""}`;
   } catch {
     return null;
@@ -432,8 +450,10 @@ export async function handler({ input }) {
   const resourceHosts = unique(requirements.map(r => hostnameFromResource(r.resource)));
   const resourcePaths = unique(requirements.map(r => pathFromResource(r.resource)));
   const resourceProtocols = unique(requirements.map(r => protocolFromResource(r.resource)));
+  const resourceMethods = unique(requirements.map(r => resourceMethodFromResource(r.resource)));
   const resourceHostDrift = resourceHosts.length > 1;
   const resourcePathDrift = resourcePaths.length > 1;
+  const resourceMethodDrift = resourceMethods.length > 1;
   const insecureResourceBindings = requirements.filter(r => r.resource && protocolFromResource(r.resource) !== "https:").length;
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
@@ -506,6 +526,7 @@ export async function handler({ input }) {
   if (insecureResourceBindings > 0) warnings.push("one or more requirement resource bindings are not HTTPS; do not sign payment for non-HTTPS resources");
   if (resourceHostDrift) warnings.push("multiple resource hosts present; caller must choose one explicit endpoint host before signing");
   if (resourcePathDrift) warnings.push("multiple resource paths present; caller must choose one explicit endpoint path before signing");
+  if (resourceMethodDrift) warnings.push("multiple resource methods present; caller must bind the intended HTTP method before signing");
   if (expectedResourceHost && !expectedResourceHostNorm) warnings.push("expectedResourceHost could not be parsed");
   if (expectedResourceHostNorm && requirements.some(r => hostnameFromResource(r.resource) && hostnameFromResource(r.resource) !== expectedResourceHostNorm)) warnings.push("one or more requirement resource hosts differ from expectedResourceHost");
   if (expectedResourcePath && !expectedResourcePathNorm) warnings.push("expectedResourcePath could not be parsed");
@@ -538,6 +559,7 @@ export async function handler({ input }) {
   if (decision === "allow" && receiverAuthorizerDrift) decision = "review";
   if (decision === "allow" && resourceHostDrift) decision = "review";
   if (decision === "allow" && resourcePathDrift) decision = "review";
+  if (decision === "allow" && resourceMethodDrift) decision = "review";
   if (decision === "allow" && invalidExpectedBinding) decision = "review";
   if (decision === "allow" && !explicitSignerBindingComplete) decision = "review";
   if (decision === "allow" && responseIntegrityIncomplete) decision = "review";
@@ -580,10 +602,12 @@ export async function handler({ input }) {
       receiverAuthorizerDrift,
       resourceHosts,
       resourcePaths,
+      resourceMethods,
       resourceProtocols,
       insecureResourceBindings,
       resourceHostDrift,
       resourcePathDrift,
+      resourceMethodDrift,
       nearExpiryCount,
       totalQuotedUsdc,
       cheapestCompatibleNearExpiry,
