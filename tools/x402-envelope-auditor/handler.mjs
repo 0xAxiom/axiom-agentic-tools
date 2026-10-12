@@ -433,7 +433,7 @@ function normalizeReceiverAuthorizer(value) {
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResourceHost, expectedResourcePath, expectedPayTo, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResourceHost, expectedResourcePath, expectedPayTo, expectedReceiverAuthorizer, maxUsdc } = input || {};
   const hasHeaderEvidence = headers && typeof headers === "object" && !Array.isArray(headers) && Object.keys(headers).length > 0;
   if (envelope == null && !hasHeaderEvidence) throw new AgenticToolError("bad_input", "provide envelope or payment challenge headers");
 
@@ -464,7 +464,11 @@ export async function handler({ input }) {
   const expectedResourceHostNorm = normalizeExpectedResourceHost(expectedResourceHost);
   const expectedResourcePathNorm = normalizeExpectedResourcePath(expectedResourcePath);
   const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
-  const invalidExpectedBinding = Boolean(expectedPayTo && !expectedPayToNorm) || Boolean(expectedResourceHost && !expectedResourceHostNorm) || Boolean(expectedResourcePath && !expectedResourcePathNorm);
+  const expectedReceiverAuthorizerNorm = normalizeReceiverAuthorizer(expectedReceiverAuthorizer);
+  const invalidExpectedReceiverAuthorizer = Boolean(expectedReceiverAuthorizer && (!expectedReceiverAuthorizerNorm || !/^0x[a-f0-9]{40}$/.test(expectedReceiverAuthorizerNorm)));
+  const receiverAuthorizerPresent = receiverAuthorizers.length > 0;
+  const receiverAuthorizerBound = !receiverAuthorizerPresent || Boolean(expectedReceiverAuthorizerNorm && !invalidExpectedReceiverAuthorizer);
+  const invalidExpectedBinding = Boolean(expectedPayTo && !expectedPayToNorm) || Boolean(expectedResourceHost && !expectedResourceHostNorm) || Boolean(expectedResourcePath && !expectedResourcePathNorm) || invalidExpectedReceiverAuthorizer;
   const explicitSignerBindingComplete = Boolean(expectedPayToNorm && expectedResourceHostNorm && expectedResourcePathNorm);
   const networkAssetCompatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
@@ -519,6 +523,9 @@ export async function handler({ input }) {
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (payTo.length > 1) warnings.push("multiple payTo recipients present; caller must choose one explicit recipient before signing");
   if (receiverAuthorizerDrift) warnings.push("multiple receiverAuthorizer values present; caller must choose one explicit receiver authorizer before signing");
+  if (receiverAuthorizerPresent && !expectedReceiverAuthorizerNorm) warnings.push("receiverAuthorizer is present; expectedReceiverAuthorizer is required before any allow decision");
+  if (invalidExpectedReceiverAuthorizer) warnings.push("expectedReceiverAuthorizer must be a 20-byte EVM address");
+  if (expectedReceiverAuthorizerNorm && receiverAuthorizers.some(authorizer => authorizer && authorizer !== expectedReceiverAuthorizerNorm)) warnings.push("one or more receiverAuthorizer values differ from expectedReceiverAuthorizer");
   if (expectedPayTo && !expectedPayToNorm) warnings.push("expectedPayTo must be a 20-byte EVM address");
   if (expectedPayToNorm && requirements.some(r => r.payTo && String(r.payTo).toLowerCase() !== expectedPayToNorm)) warnings.push("one or more requirement payTo recipients differ from expectedPayTo");
   if (requirements.some(r => !r.resource)) warnings.push("one or more requirements omit resource binding");
@@ -557,6 +564,8 @@ export async function handler({ input }) {
   else if (baseCompatible) decision = "review";
   if (decision === "allow" && payTo.length > 1) decision = "review";
   if (decision === "allow" && receiverAuthorizerDrift) decision = "review";
+  if (decision === "allow" && !receiverAuthorizerBound) decision = "review";
+  if (decision === "allow" && expectedReceiverAuthorizerNorm && receiverAuthorizers.some(authorizer => authorizer && authorizer !== expectedReceiverAuthorizerNorm)) decision = "review";
   if (decision === "allow" && resourceHostDrift) decision = "review";
   if (decision === "allow" && resourcePathDrift) decision = "review";
   if (decision === "allow" && resourceMethodDrift) decision = "review";
@@ -595,10 +604,12 @@ export async function handler({ input }) {
       rawJsonHeaderNames,
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       expectedPayTo: expectedPayToNorm,
+      expectedReceiverAuthorizer: expectedReceiverAuthorizerNorm,
       expectedResourceHost: expectedResourceHostNorm,
       expectedResourcePath: expectedResourcePathNorm,
       explicitSignerBindingComplete,
       receiverAuthorizers,
+      receiverAuthorizerBound,
       receiverAuthorizerDrift,
       resourceHosts,
       resourcePaths,

@@ -4,7 +4,7 @@ export const spec = {
   version: "1.0.1",
   category: "agent-builder-tooling",
   description:
-    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, non-HTTPS-resource, host/path binding mismatch, HTTP method drift in x402 v2 resource objects, expired, future-valid, inverted timing-window, header/body challenge drift, or non-Base quotes. Allow decisions require explicit expectedPayTo, expectedResourceHost, and expectedResourcePath signer binding. $0.01/call.",
+    "Normalize and audit an x402 402-payment envelope before an agent spends. Accepts a raw response body, a JSON envelope, or x402 payment headers and returns requirement count, networks, schemes, payTo recipients, receiverAuthorizer values, USDC price bounds, the cheapest compatible Base-USDC requirement, a deterministic allow/review/deny decision, no-signer evidence, and fail-closed warnings for malformed, unsupported-scheme, missing-asset, unbound-resource, non-HTTPS-resource, host/path binding mismatch, receiverAuthorizer mismatch, HTTP method drift in x402 v2 resource objects, expired, future-valid, inverted timing-window, header/body challenge drift, or non-Base quotes. Allow decisions require explicit expectedPayTo, expectedResourceHost, expectedResourcePath, and expectedReceiverAuthorizer when an authorizer is advertised. $0.01/call.",
   agentReadableSummary:
     "Audit an x402 payment-required envelope and return normalized payment requirements, USDC prices, cheapest compatible Base-USDC quote, no-signer spend decision, and explicit signer-binding warnings before paying.",
   priceUsd: 0.01,
@@ -53,6 +53,11 @@ export const spec = {
         type: "string",
         pattern: "^0x[a-fA-F0-9]{40}$",
         description: "Optional expected payTo EVM address. If provided, no requirement can be allowed until its payTo matches this address exactly.",
+      },
+      expectedReceiverAuthorizer: {
+        type: "string",
+        pattern: "^0x[a-fA-F0-9]{40}$",
+        description: "Optional expected receiverAuthorizer EVM address. Required for an allow decision when any x402 requirement advertises a receiverAuthorizer.",
       },
     },
     anyOf: [{ required: ["envelope"] }, { required: ["headers"] }],
@@ -113,6 +118,7 @@ export const spec = {
         expectedResourceHost: "agentic.clawbots.org",
         expectedResourcePath: "/api/x402-envelope-auditor",
         expectedPayTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+        expectedReceiverAuthorizer: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
       },
       output: {
         ok: true,
