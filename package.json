@@ -19,6 +19,7 @@
     "build": "npm run prebuild",
     "validate": "node scripts/validate.mjs",
     "test": "node test/smoke.mjs",
+    "test:guards": "node test/resource-credential-guard.mjs",
     "dev": "vercel dev"
   },
   "dependencies": {
