@@ -36,4 +36,19 @@ const plain = await handler({
 
 assert.equal(plain.evidence.resourceCredentialBindings, 0);
 assert.equal(plain.signerSafety.signerCalled, false);
-console.log("resource credential guard: pass");
+
+const pathMismatch = await handler({
+  input: {
+    envelope: JSON.stringify({ accepts: [{ ...base, resource: "https://agentic.clawbots.org/api/data" }] }),
+    maxUsdc: 0.05,
+    expectedPayTo: base.payTo,
+    expectedResourceHost: "agentic.clawbots.org",
+    expectedResourcePath: "/api/other",
+  },
+});
+
+assert.equal(pathMismatch.decision, "deny");
+assert.equal(pathMismatch.signerSafety.mayInvokeSigner, false);
+assert.equal(pathMismatch.evidence.resourcePathDrift, false);
+assert.match(pathMismatch.warnings.join(" | "), /resource paths differ from expectedResourcePath/);
+console.log("resource credential and path-binding guards: pass");
