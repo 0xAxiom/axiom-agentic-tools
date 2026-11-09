@@ -10,6 +10,7 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const MAX_REQUIREMENTS = 32;
 
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
@@ -112,7 +113,9 @@ export async function handler({ input }) {
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
-  const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const rawRequirements = firstRequirementArray(candidates);
+  const truncatedRequirements = rawRequirements.length > MAX_REQUIREMENTS;
+  const requirements = rawRequirements.slice(0, MAX_REQUIREMENTS).map(normalizeRequirement).filter(Boolean);
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
@@ -140,6 +143,7 @@ export async function handler({ input }) {
 
   const warnings = [];
   if (requirements.length === 0) warnings.push("no payment requirements found");
+  if (truncatedRequirements) warnings.push(`payment requirements exceed the maximum of ${MAX_REQUIREMENTS}; decision is denied until the caller supplies a bounded challenge`);
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
@@ -149,6 +153,7 @@ export async function handler({ input }) {
   let decision = "deny";
   if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
   else if (baseCompatible) decision = "review";
+  if (truncatedRequirements) decision = "deny";
 
   return {
     ok: decision === "allow",
@@ -168,6 +173,8 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      truncatedRequirements,
+      maxRequirements: MAX_REQUIREMENTS,
     },
   };
 }
