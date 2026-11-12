@@ -26,6 +26,11 @@ export const spec = {
         type: "object",
         description: "Optional response headers. Header values may include payment-required JSON or base64 encoded JSON.",
       },
+      expectedScheme: {
+        type: "string",
+        default: "exact",
+        description: "Expected x402 payment scheme. Defaults to exact and rejects unsupported scheme fanout before an allow decision.",
+      },
       expectedNetwork: {
         type: "string",
         default: "eip155:8453",
@@ -94,6 +99,8 @@ export const spec = {
             maxAmountRequired: "10000",
           }],
         },
+        expectedScheme: "exact",
+        expectedNetwork: "eip155:8453",
         maxUsdc: 0.05,
       },
       output: {

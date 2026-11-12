@@ -109,7 +109,7 @@ function unique(values) {
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedScheme = "exact", expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
@@ -123,12 +123,14 @@ export async function handler({ input }) {
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
+  const expectedSchemeNorm = String(expectedScheme || "exact").toLowerCase();
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const compatibleRequirements = requirements.filter(r => {
+    const schemeOk = String(r.scheme || "").toLowerCase() === expectedSchemeNorm;
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
-    return networkOk && assetOk;
+    return schemeOk && networkOk && assetOk;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -146,7 +148,8 @@ export async function handler({ input }) {
   if (truncatedRequirements) warnings.push(`payment requirements exceed the maximum of ${MAX_REQUIREMENTS}; decision is denied until the caller supplies a bounded challenge`);
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
-  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
+  if (requirements.some(r => String(r.scheme || "").toLowerCase() !== expectedSchemeNorm)) warnings.push(`one or more requirements do not match expected ${expectedSchemeNorm} payment scheme`);
+  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset/scheme");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
 
@@ -173,6 +176,7 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      expectedScheme: expectedSchemeNorm,
       truncatedRequirements,
       maxRequirements: MAX_REQUIREMENTS,
     },

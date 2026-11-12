@@ -32,6 +32,11 @@
         "type": "object",
         "description": "Optional response headers. Header values may include payment-required JSON or base64 encoded JSON."
       },
+      "expectedScheme": {
+        "type": "string",
+        "default": "exact",
+        "description": "Expected x402 payment scheme. Defaults to exact and rejects unsupported scheme fanout before an allow decision."
+      },
       "expectedNetwork": {
         "type": "string",
         "default": "eip155:8453",
@@ -157,5 +162,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-a2746a343317d402c29442e2650026d5e6901b6ad1d6f623888170b44f0b1a12"
+  "manifestHash": "sha256-9a40de27daf3ec26397a212f4ec8d1c8d3afdce7009cf8402a0f25b1892992b2"
 }
