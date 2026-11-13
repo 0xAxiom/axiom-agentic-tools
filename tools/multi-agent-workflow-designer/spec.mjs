@@ -17,7 +17,7 @@ export const spec = {
   x402: {
     network: "base",
     asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-    payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     maxTimeoutSeconds: 60,
   },
   inputSchema: {
@@ -277,7 +277,7 @@ export const spec = {
     agenticMarket: { eligible: true },
   },
   deprecation: null,
-  owner: { name: "Axiom", wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5" },
+  owner: { name: "Axiom", wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75" },
   supportUrl: "https://github.com/0xAxiom/axiom-agentic-tools/issues",
   recurringHint: { intervalSeconds: 1209600, rationale: "Tool catalog + per-step prices drift bi-weekly. Re-plan after 14 days." },
 
