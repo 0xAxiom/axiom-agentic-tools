@@ -162,5 +162,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-9a40de27daf3ec26397a212f4ec8d1c8d3afdce7009cf8402a0f25b1892992b2"
+  "manifestHash": "keccak256-0xa6510f35992499ad86e210df82387c66dcdf63714418dae5aff9b7816ffc7fb3"
 }

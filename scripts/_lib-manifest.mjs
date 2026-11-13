@@ -7,7 +7,8 @@ import { AGENTIC_TOOL_DESCRIPTOR_VERSION } from "../api/_lib/descriptor.mjs";
 import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC, normalizeNetwork } from "../api/_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
 import { buildCodeSamples, buildMcpClientConfig } from "../api/_lib/code-samples.mjs";
-import { createHash } from "node:crypto";
+import canonicalize from "canonicalize";
+import { keccak256, stringToHex } from "viem";
 
 function baseUrl() {
   return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
@@ -22,15 +23,13 @@ function facilitator() {
 }
 
 function stableStringify(value) {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
+  const result = canonicalize(value);
+  if (result === undefined) throw new TypeError("manifest value is not JCS-serializable");
+  return result;
 }
 
 export function manifestHash(value) {
-  return `sha256-${createHash("sha256").update(stableStringify(value)).digest("hex")}`;
+  return `keccak256-${keccak256(stringToHex(stableStringify(value)))}`;
 }
 
 function toolEntry(spec, base) {
