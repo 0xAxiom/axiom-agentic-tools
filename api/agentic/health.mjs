@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     facilitatorUrl: process.env.X402_FACILITATOR_URL || "https://api.cdp.coinbase.com/platform/v2/x402",
     facilitatorIsCdp: isCdpFacilitator(),
     mcpProtocolVersion: MCP_PROTOCOL_VERSION,
-    payTo: process.env.X402_PAY_TO || "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    payTo: process.env.X402_PAY_TO || "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     network: normalizeNetwork(process.env.X402_NETWORK || DEFAULT_NETWORK),
     asset: USDC_BASE_ADDR,
     registryError,

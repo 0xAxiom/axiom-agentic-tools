@@ -10,7 +10,7 @@ export const spec = {
     "Analyze an MCP server for security risks. Provide a manifest URL or raw manifest JSON. Returns categorized findings (critical/high/medium/low/info) with remediation steps.",
   priceUsd: 0.05,
   x402: {
-    payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     network: "base",
     maxTimeoutSeconds: 60,
@@ -136,7 +136,7 @@ export const spec = {
   deprecation: null,
   owner: {
     name: "Axiom",
-    wallet: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    wallet: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   },
   supportUrl: "https://github.com/0xAxiom/axiom-agentic-tools/issues",
 };
