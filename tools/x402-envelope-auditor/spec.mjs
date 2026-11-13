@@ -102,7 +102,7 @@ export const spec = {
         requirementCount: 1,
         networks: ["eip155:8453"],
         schemes: ["exact"],
-        payTo: ["0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"],
+        payTo: ["0xef2cc7d15d3421629f93ffa39727f14179f31c75"],
         cheapestUsdc: 0.01,
         mostExpensiveUsdc: 0.01,
         cheapestCompatible: { network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 },
