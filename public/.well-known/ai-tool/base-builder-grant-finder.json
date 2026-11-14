@@ -13,7 +13,7 @@
     "version": 2,
     "network": "eip155:8453",
     "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-    "payTo": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "payTo": "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     "maxAmountRequired": "50000",
     "maxTimeoutSeconds": 60
   },
@@ -252,8 +252,8 @@
   },
   "owner": {
     "name": "Axiom",
-    "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+    "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-db84151c7375467fb8c6767c3fc8ecd4eb58f8636e5362dad573109244dec72e"
+  "manifestHash": "sha256-6cee094a2f05114830b726932e159ee86dd17740acee1f34d6616ebff9f1312c"
 }

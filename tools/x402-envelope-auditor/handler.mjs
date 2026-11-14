@@ -127,8 +127,9 @@ export async function handler({ input }) {
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const compatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
-    const assetOk = !r.asset || String(r.asset).toLowerCase() === expectedAssetNorm;
-    return networkOk && assetOk;
+    const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
+    const schemeOk = String(r.scheme || "").toLowerCase() === "exact";
+    return networkOk && assetOk && schemeOk;
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -146,7 +147,9 @@ export async function handler({ input }) {
   if (truncatedRequirements) warnings.push(`payment requirements exceed the maximum of ${MAX_REQUIREMENTS}; decision is denied until the caller supplies a bounded challenge`);
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
-  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC network/asset");
+  if (requirements.some(r => String(r.scheme || "").toLowerCase() !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
+  if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
+  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
 

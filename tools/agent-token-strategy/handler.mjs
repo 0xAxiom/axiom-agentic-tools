@@ -12,7 +12,7 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
  *   - https://docs.openzeppelin.com/contracts/5.x/erc4626
  *   - https://docs.openzeppelin.com/contracts/5.x/erc721
  *   - https://docs.base.org/
- *   - $AXIOM fair-launch precedent: 0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5
+ *   - $AXIOM fair-launch precedent: 0xef2cc7d15d3421629f93ffa39727f14179f31c75
  *   - StakedAxiom ERC4626 reference: 0x91DA9FAb0b371CAAFd211FE68ab956F774d8ddE8
  *   - SEC Howey framework: https://www.sec.gov/news/public-statement/statement-framework-investment-contract-analysis-digital-assets
  */
@@ -107,7 +107,7 @@ const TEMPLATE_LIBRARY = {
       anti_sniper_block_delay: 2,
       renounce_ownership: true,
     },
-    reference_deployment: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    reference_deployment: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   },
   "staking-loop": {
     total_supply: 100000000,

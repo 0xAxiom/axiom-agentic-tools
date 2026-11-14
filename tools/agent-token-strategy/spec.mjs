@@ -325,7 +325,7 @@ export const spec = {
           template_id: "fair-launch-axiom-style",
           openzeppelin_docs_url: "https://docs.openzeppelin.com/contracts/5.x/erc20",
           base_chain_docs_url: "https://docs.base.org/",
-          reference_deployment: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+          reference_deployment: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
         },
         generated_at: "2026-05-29T00:00:00.000Z",
       },
