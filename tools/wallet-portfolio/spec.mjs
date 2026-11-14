@@ -72,9 +72,9 @@ export const spec = {
   supportUrl: "https://github.com/0xAxiom/axiom-agentic-tools/issues",
   examples: [
     {
-      input: { address: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5" },
+      input: { address: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045" },
       output: {
-        address: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+        address: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
         total_usd: 12.34,
         tokens: [
           {
