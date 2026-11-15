@@ -143,7 +143,39 @@
         }
       },
       "evidence": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "signerCalled",
+          "paymentSubmitted",
+          "beforeSigningVerdict",
+          "mayInvokeSigner",
+          "noSignerCalledOnDenyOrReview"
+        ],
+        "properties": {
+          "signerCalled": {
+            "type": "boolean",
+            "const": false
+          },
+          "paymentSubmitted": {
+            "type": "boolean",
+            "const": false
+          },
+          "beforeSigningVerdict": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "review",
+              "deny"
+            ]
+          },
+          "mayInvokeSigner": {
+            "type": "boolean"
+          },
+          "noSignerCalledOnDenyOrReview": {
+            "type": "boolean",
+            "const": true
+          }
+        }
       }
     }
   },
@@ -157,5 +189,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-a68340cb5a134ade40d6e14fe399608dfccbc5c25c780f85011b502f9dfdaa0d"
+  "manifestHash": "sha256-272e05d1c5c0a9d27433f0c974913fb367bc25c7e0aeebb073061cea2182d07d"
 }

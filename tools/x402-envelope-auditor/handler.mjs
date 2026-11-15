@@ -153,6 +153,17 @@ export async function handler({ input }) {
   if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
   else if (baseCompatible) decision = "review";
 
+  // This tool is a pre-signing auditor. Make the boundary explicit in the
+  // machine-readable receipt so downstream agents cannot mistake an allow
+  // decision for evidence that a signer or payment path already ran.
+  const signerEvidence = {
+    signerCalled: false,
+    paymentSubmitted: false,
+    beforeSigningVerdict: decision,
+    mayInvokeSigner: decision === "allow",
+    noSignerCalledOnDenyOrReview: true,
+  };
+
   return {
     ok: decision === "allow",
     decision,
@@ -171,6 +182,7 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      ...signerEvidence,
     },
   };
 }
