@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { handler } from "../tools/x402-envelope-auditor/handler.mjs";
+
+const base = {
+  scheme: "exact",
+  network: "eip155:8453",
+  asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+  maxAmountRequired: "10000",
+};
+
+const expired = await handler({ input: { envelope: { accepts: [{ ...base, expiresAt: "2020-01-01T00:00:00Z" }] } } });
+assert.equal(expired.decision, "deny");
+assert.equal(expired.timing.expiredCount, 1);
+assert.match(expired.warnings.join(" | "), /expired/);
+
+const future = await handler({ input: { envelope: { accepts: [{ ...base, validAfter: "2999-01-01T00:00:00Z" }] } } });
+assert.equal(future.decision, "deny");
+assert.equal(future.timing.notYetValidCount, 1);
+assert.match(future.warnings.join(" | "), /not valid yet/);
+
+console.log("x402-envelope-auditor timing regression: pass");

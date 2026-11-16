@@ -67,6 +67,7 @@
       "baseCompatible",
       "withinBudget",
       "requirements",
+      "timing",
       "warnings",
       "evidence"
     ],
@@ -136,6 +137,38 @@
           "type": "object"
         }
       },
+      "timing": {
+        "type": "object",
+        "required": [
+          "expiredCount",
+          "notYetValidCount",
+          "invalidWindowCount",
+          "unparseableExpiryCount",
+          "unparseableValidAfterCount"
+        ],
+        "properties": {
+          "expiredCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notYetValidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "invalidWindowCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparseableExpiryCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparseableValidAfterCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "warnings": {
         "type": "array",
         "items": {
@@ -189,5 +222,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-272e05d1c5c0a9d27433f0c974913fb367bc25c7e0aeebb073061cea2182d07d"
+  "manifestHash": "sha256-887ca8c51e6e26bded521b726c2a52cc7cfcc4d854e8a75dada55f0385daf963"
 }

@@ -107,12 +107,51 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
+function parseTime(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
+  const text = String(value).trim();
+  if (/^\d+$/.test(text)) {
+    const number = Number(text);
+    return Number.isFinite(number) ? (number > 10_000_000_000 ? number : number * 1000) : null;
+  }
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function timingFor(requirements) {
+  const now = Date.now();
+  const rows = requirements.map((requirement) => {
+    const expiresAt = requirement.expiresAt ?? requirement.expires_at ?? requirement.expiry ?? requirement.deadline ?? requirement.validUntil ?? requirement.extra?.expiresAt ?? requirement.extra?.expiry ?? null;
+    const validAfter = requirement.validAfter ?? requirement.valid_after ?? requirement.notBefore ?? requirement.not_before ?? requirement.extra?.validAfter ?? requirement.extra?.valid_after ?? null;
+    const expiresAtMs = parseTime(expiresAt);
+    const validAfterMs = parseTime(validAfter);
+    return {
+      expiresAtMs,
+      validAfterMs,
+      expired: expiresAtMs == null ? null : expiresAtMs <= now,
+      notYetValid: validAfterMs == null ? null : validAfterMs > now,
+      invalidWindow: expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs,
+      hasUnparseableExpiry: expiresAt != null && expiresAtMs == null,
+      hasUnparseableValidAfter: validAfter != null && validAfterMs == null,
+    };
+  });
+  return {
+    expiredCount: rows.filter(row => row.expired === true).length,
+    notYetValidCount: rows.filter(row => row.notYetValid === true).length,
+    invalidWindowCount: rows.filter(row => row.invalidWindow).length,
+    unparseableExpiryCount: rows.filter(row => row.hasUnparseableExpiry).length,
+    unparseableValidAfterCount: rows.filter(row => row.hasUnparseableValidAfter).length,
+  };
+}
+
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
   if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
   const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const timing = timingFor(firstRequirementArray(candidates));
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
@@ -148,10 +187,16 @@ export async function handler({ input }) {
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (timing.expiredCount > 0) warnings.push("one or more requirements are expired");
+  if (timing.notYetValidCount > 0) warnings.push("one or more requirements are not valid yet");
+  if (timing.invalidWindowCount > 0) warnings.push("one or more requirements have an invalid timing window");
+  if (timing.unparseableExpiryCount > 0) warnings.push("one or more expiry values could not be parsed");
+  if (timing.unparseableValidAfterCount > 0) warnings.push("one or more validAfter values could not be parsed");
 
   let decision = "deny";
-  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
-  else if (baseCompatible) decision = "review";
+  const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
+  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe) decision = "allow";
+  else if (baseCompatible && timingSafe) decision = "review";
 
   // This tool is a pre-signing auditor. Make the boundary explicit in the
   // machine-readable receipt so downstream agents cannot mistake an allow
@@ -177,6 +222,7 @@ export async function handler({ input }) {
     baseCompatible,
     withinBudget,
     requirements,
+    timing,
     warnings,
     evidence: {
       sources,

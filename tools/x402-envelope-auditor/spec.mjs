@@ -46,7 +46,7 @@ export const spec = {
   },
   outputSchema: {
     type: "object",
-    required: ["ok", "decision", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "cheapestCompatible", "baseCompatible", "withinBudget", "requirements", "warnings", "evidence"],
+    required: ["ok", "decision", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "cheapestCompatible", "baseCompatible", "withinBudget", "requirements", "timing", "warnings", "evidence"],
     properties: {
       ok: { type: "boolean" },
       decision: { type: "string", enum: ["allow", "review", "deny"] },
@@ -60,6 +60,17 @@ export const spec = {
       baseCompatible: { type: "boolean" },
       withinBudget: { type: ["boolean", "null"] },
       requirements: { type: "array", items: { type: "object" } },
+      timing: {
+        type: "object",
+        required: ["expiredCount", "notYetValidCount", "invalidWindowCount", "unparseableExpiryCount", "unparseableValidAfterCount"],
+        properties: {
+          expiredCount: { type: "integer", minimum: 0 },
+          notYetValidCount: { type: "integer", minimum: 0 },
+          invalidWindowCount: { type: "integer", minimum: 0 },
+          unparseableExpiryCount: { type: "integer", minimum: 0 },
+          unparseableValidAfterCount: { type: "integer", minimum: 0 },
+        },
+      },
       warnings: { type: "array", items: { type: "string" } },
       evidence: {
         type: "object",
