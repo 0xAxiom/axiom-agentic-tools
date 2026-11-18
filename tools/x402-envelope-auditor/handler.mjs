@@ -84,9 +84,21 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function normalizeAtomicAmount(value) {
+  if (value == null) return null;
+  const text = String(value).trim();
+  if (!/^\d+$/.test(text)) return null;
+  try { return BigInt(text).toString(); } catch { return null; }
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
-  const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
+  const maxAmountRequired = req.maxAmountRequired ?? req.maxAmount ?? req.price ?? null;
+  const amount = req.amount ?? null;
+  const rawAmount = maxAmountRequired ?? amount;
+  const normalizedMax = normalizeAtomicAmount(maxAmountRequired);
+  const normalizedAmount = normalizeAtomicAmount(amount);
+  const amountAliasMismatch = normalizedMax != null && normalizedAmount != null && normalizedMax !== normalizedAmount;
   const network = req.network ?? req.chain ?? null;
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
@@ -96,6 +108,8 @@ function normalizeRequirement(req) {
     asset: asset == null ? null : String(asset),
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: rawAmount == null ? null : String(rawAmount),
+    amount: amount == null ? null : String(amount),
+    amountAliasMismatch,
     usdc: atomicUsdcToDecimal(rawAmount),
     resource: req.resource ?? null,
     description: req.description ?? null,
@@ -182,6 +196,7 @@ export async function handler({ input }) {
   if (requirements.length === 0) warnings.push("no payment requirements found");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
+  if (requirements.some(r => r.amountAliasMismatch)) warnings.push("one or more requirements disagree on amount and maxAmountRequired");
   if (requirements.some(r => String(r.scheme || "").toLowerCase() !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
   if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
@@ -195,7 +210,8 @@ export async function handler({ input }) {
 
   let decision = "deny";
   const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
-  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe) decision = "allow";
+  const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
+  if (baseCompatible && amountAliasesSafe && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe) decision = "allow";
   else if (baseCompatible && timingSafe) decision = "review";
 
   // This tool is a pre-signing auditor. Make the boundary explicit in the

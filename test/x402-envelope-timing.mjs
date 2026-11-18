@@ -19,4 +19,9 @@ assert.equal(future.decision, "deny");
 assert.equal(future.timing.notYetValidCount, 1);
 assert.match(future.warnings.join(" | "), /not valid yet/);
 
-console.log("x402-envelope-auditor timing regression: pass");
+const mismatchedAliases = await handler({ input: { envelope: { accepts: [{ ...base, amount: "20000" }] } } });
+assert.equal(mismatchedAliases.decision, "review");
+assert.equal(mismatchedAliases.requirements[0].amountAliasMismatch, true);
+assert.match(mismatchedAliases.warnings.join(" | "), /amount and maxAmountRequired/);
+
+console.log("x402-envelope-auditor timing and amount-alias regressions: pass");
