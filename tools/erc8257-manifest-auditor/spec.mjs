@@ -7,7 +7,7 @@ export const spec = {
   description: "Audit an ERC-8257 tool manifest for schema, origin binding, creator address, parser-boundary, and canonical manifest-hash integrity before registration or consumption.",
   agentReadableSummary: "Provide a raw ERC-8257 manifest and receive fail-closed checks for origin binding, creator identity, and manifestHash integrity. No network fetch or signing is performed.",
   priceUsd: 0.01,
-  x402: { payTo: "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", network: "base", maxTimeoutSeconds: 30 },
+  x402: { payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75", asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", network: "base", maxTimeoutSeconds: 30 },
   inputSchema: {
     type: "object",
     properties: {
