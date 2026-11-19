@@ -7,7 +7,8 @@ import { AGENTIC_TOOL_DESCRIPTOR_VERSION } from "../api/_lib/descriptor.mjs";
 import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC, normalizeNetwork } from "../api/_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
 import { buildCodeSamples, buildMcpClientConfig } from "../api/_lib/code-samples.mjs";
-import { createHash } from "node:crypto";
+import canonicalize from "canonicalize";
+import { keccak256, toBytes } from "viem";
 
 function baseUrl() {
   return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
@@ -21,16 +22,10 @@ function facilitator() {
   return process.env.X402_FACILITATOR_URL || "https://api.cdp.coinbase.com/platform/v2/x402";
 }
 
-function stableStringify(value) {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
 export function manifestHash(value) {
-  return `sha256-${createHash("sha256").update(stableStringify(value)).digest("hex")}`;
+  const canonical = canonicalize(value);
+  if (!canonical) throw new Error("Failed to canonicalize ERC-8257 manifest");
+  return keccak256(toBytes(canonical));
 }
 
 function toolEntry(spec, base) {
