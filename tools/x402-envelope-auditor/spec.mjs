@@ -42,7 +42,8 @@ export const spec = {
         description: "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it.",
       },
     },
-    required: ["envelope"],
+    description: "Provide either envelope or headers. Header-only audits are supported for clients that preserve x402 payment-required response headers without a response body.",
+    required: [],
   },
   outputSchema: {
     type: "object",

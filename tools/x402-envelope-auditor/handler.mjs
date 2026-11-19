@@ -161,7 +161,10 @@ function timingFor(requirements) {
 
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
-  if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
+  const hasPaymentHeader = headerEntries(headers).some(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment"));
+  if (envelope == null && !hasPaymentHeader) {
+    throw new AgenticToolError("bad_input", "provide envelope or payment-required headers");
+  }
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
   const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);

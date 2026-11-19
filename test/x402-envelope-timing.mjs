@@ -24,4 +24,17 @@ assert.equal(mismatchedAliases.decision, "review");
 assert.equal(mismatchedAliases.requirements[0].amountAliasMismatch, true);
 assert.match(mismatchedAliases.warnings.join(" | "), /amount and maxAmountRequired/);
 
-console.log("x402-envelope-auditor timing and amount-alias regressions: pass");
+const headerOnly = await handler({ input: {
+  headers: {
+    "payment-required": Buffer.from(JSON.stringify({
+      x402Version: 2,
+      accepts: [base],
+    }), "utf8").toString("base64"),
+  },
+  maxUsdc: 0.05,
+} });
+assert.equal(headerOnly.decision, "allow");
+assert.equal(headerOnly.requirementCount, 1);
+assert.deepEqual(headerOnly.evidence.sources, ["headers.payment-required", "headers.payment-required.accepts"]);
+
+console.log("x402-envelope-auditor header-only regression: pass");

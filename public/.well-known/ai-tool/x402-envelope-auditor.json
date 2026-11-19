@@ -48,9 +48,8 @@
         "description": "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it."
       }
     },
-    "required": [
-      "envelope"
-    ]
+    "description": "Provide either envelope or headers. Header-only audits are supported for clients that preserve x402 payment-required response headers without a response body.",
+    "required": []
   },
   "outputSchema": {
     "type": "object",
@@ -222,5 +221,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x238e0986ecd19788757e9bceae53ee8302a2be36ddfd70a00fed4b3cadceee37"
+  "manifestHash": "0x3f872c0fdd6f7d665ed36154c41ecaf383c83516c3863715744183dcbe093cf0"
 }
