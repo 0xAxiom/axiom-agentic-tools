@@ -257,6 +257,11 @@ function buildBazaarExtensionV2(spec, publicBaseUrl) {
 export function buildPaymentRequirements(req, opts = {}) {
   const atomic = dollarsToAtomicUSDC(opts.priceUsd ?? "0.01");
   const maxTimeoutSeconds = opts.maxTimeoutSeconds ?? 60;
+  const extra = { name: "USD Coin", version: "2" };
+  // x402 reserves these fields for non-default authorization flows. Never
+  // advertise a flow unless the caller supplied the explicit protocol value.
+  if (opts.assetTransferMethod !== undefined) extra.assetTransferMethod = opts.assetTransferMethod;
+  if (opts.paymentFlow !== undefined) extra.paymentFlow = opts.paymentFlow;
 
   return {
     scheme: "exact",
@@ -265,7 +270,7 @@ export function buildPaymentRequirements(req, opts = {}) {
     asset: USDC_BASE_ADDR,
     payTo: PAY_TO,
     maxTimeoutSeconds,
-    extra: { name: "USD Coin", version: "2" },
+    extra,
   };
 }
 
@@ -433,17 +438,30 @@ export async function settlePayment(paymentRequirements, paymentPayloadB64) {
     const facilitator = await getFacilitator();
     const { maxAmountRequired: _m, ...cleanReqs } = paymentRequirements;
     const r = await facilitator.settle(paymentPayload, cleanReqs);
-    return {
-      success: r.success === true,
-      transaction: r.transaction || null,
-      payer: r.payer || null,
-      network: r.network || NETWORK,
-      reason: r.errorReason || null,
-      extensionResponses: null,
-    };
+    return normalizeSettlementResult(r);
   } catch (err) {
     return { success: false, reason: err.message || "settle error" };
   }
+}
+
+/**
+ * Preserve non-terminal settlement state for callers that need reconciliation.
+ * Facilitators may return the pending sentinel either as errorReason or status.
+ */
+export function normalizeSettlementResult(result = {}) {
+  const reason = result.errorReason || result.reason || null;
+  const pending = result.pending === true
+    || result.status === "settlement_pending"
+    || reason === "settlement_pending";
+  return {
+    success: result.success === true,
+    pending,
+    transaction: result.transaction || result.txHash || null,
+    payer: result.payer || null,
+    network: result.network || NETWORK,
+    reason,
+    extensionResponses: result.extensionResponses || null,
+  };
 }
 
 
