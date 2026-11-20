@@ -28,6 +28,50 @@ function headerEntries(headers) {
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
 }
 
+function canonicalRequirements(value) {
+  if (Array.isArray(value)) return JSON.stringify(value);
+  if (value && typeof value === "object") {
+    if (Array.isArray(value.accepts)) return JSON.stringify(value.accepts);
+    if (Array.isArray(value.paymentRequirements)) return JSON.stringify(value.paymentRequirements);
+    if (Array.isArray(value.requirements)) return JSON.stringify(value.requirements);
+  }
+  return null;
+}
+
+function challengeVersion(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value.x402Version ?? value.version ?? value.x402?.version ?? null;
+}
+
+function challengeConsistency(headers, envelope) {
+  const rows = headerEntries(headers)
+    .filter(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name))
+    .map(([name, raw]) => ({ name, raw, parsed: parseMaybeJson(raw) }));
+  const rawJsonHeaderNames = rows
+    .filter(row => /^\s*[\[{]/.test(row.raw) && parseMaybeJson(row.raw) && typeof parseMaybeJson(row.raw) === "object")
+    .map(row => row.name);
+  const fingerprints = rows.map(row => canonicalRequirements(row.parsed)).filter(Boolean);
+  const bodyFingerprint = canonicalRequirements(envelope);
+  const versions = [...rows.map(row => challengeVersion(row.parsed)), challengeVersion(envelope)]
+    .filter(value => value != null && value !== "").map(String);
+  const uniqueFingerprints = new Set(fingerprints);
+  const uniqueVersions = new Set(versions);
+  const mismatches = [];
+  if (rawJsonHeaderNames.length) mismatches.push("payment challenge header is raw JSON; expected base64 JSON");
+  if (uniqueFingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
+  if (bodyFingerprint && uniqueFingerprints.size && !uniqueFingerprints.has(bodyFingerprint)) mismatches.push("payment challenge body disagrees with header challenge");
+  if (uniqueVersions.size > 1) mismatches.push("payment challenge payload versions disagree");
+  if (rows.length && versions.length && [...uniqueVersions].some(version => version !== "2")) mismatches.push("payment challenge payload version is not x402 v2");
+  return {
+    headerNames: rows.map(row => row.name),
+    rawJsonHeaderNames,
+    payloadVersions: [...uniqueVersions],
+    bodyMirrorPresent: Boolean(bodyFingerprint),
+    consistent: mismatches.length === 0,
+    mismatches,
+  };
+}
+
 function collectCandidates(envelope, headers) {
   const sources = [];
   const parsedEnvelope = parseMaybeJson(envelope);
@@ -167,6 +211,7 @@ export async function handler({ input }) {
   }
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
+  const challenge = challengeConsistency(headers, parsedEnvelope);
   const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
   const timing = timingFor(firstRequirementArray(candidates));
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
@@ -210,11 +255,12 @@ export async function handler({ input }) {
   if (timing.invalidWindowCount > 0) warnings.push("one or more requirements have an invalid timing window");
   if (timing.unparseableExpiryCount > 0) warnings.push("one or more expiry values could not be parsed");
   if (timing.unparseableValidAfterCount > 0) warnings.push("one or more validAfter values could not be parsed");
+  warnings.push(...challenge.mismatches);
 
   let decision = "deny";
   const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
   const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
-  if (baseCompatible && amountAliasesSafe && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe) decision = "allow";
+  if (baseCompatible && amountAliasesSafe && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent) decision = "allow";
   else if (baseCompatible && timingSafe) decision = "review";
 
   // This tool is a pre-signing auditor. Make the boundary explicit in the
@@ -242,6 +288,7 @@ export async function handler({ input }) {
     withinBudget,
     requirements,
     timing,
+    challengeConsistency: challenge,
     warnings,
     evidence: {
       sources,

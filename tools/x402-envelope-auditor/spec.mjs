@@ -72,6 +72,18 @@ export const spec = {
           unparseableValidAfterCount: { type: "integer", minimum: 0 },
         },
       },
+      challengeConsistency: {
+        type: "object",
+        required: ["headerNames", "rawJsonHeaderNames", "payloadVersions", "bodyMirrorPresent", "consistent", "mismatches"],
+        properties: {
+          headerNames: { type: "array", items: { type: "string" } },
+          rawJsonHeaderNames: { type: "array", items: { type: "string" } },
+          payloadVersions: { type: "array", items: { type: "string" } },
+          bodyMirrorPresent: { type: "boolean" },
+          consistent: { type: "boolean" },
+          mismatches: { type: "array", items: { type: "string" } },
+        },
+      },
       warnings: { type: "array", items: { type: "string" } },
       evidence: {
         type: "object",

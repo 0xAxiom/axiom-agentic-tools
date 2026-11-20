@@ -36,5 +36,24 @@ const headerOnly = await handler({ input: {
 assert.equal(headerOnly.decision, "allow");
 assert.equal(headerOnly.requirementCount, 1);
 assert.deepEqual(headerOnly.evidence.sources, ["headers.payment-required", "headers.payment-required.accepts"]);
+assert.equal(headerOnly.challengeConsistency.consistent, true);
+
+const rawHeader = await handler({ input: {
+  headers: { "payment-required": JSON.stringify({ x402Version: 2, accepts: [base] }) },
+  maxUsdc: 0.05,
+} });
+assert.equal(rawHeader.decision, "review");
+assert.deepEqual(rawHeader.challengeConsistency.rawJsonHeaderNames, ["payment-required"]);
+assert.match(rawHeader.warnings.join(" | "), /raw JSON/);
+
+const mirrorDrift = await handler({ input: {
+  headers: {
+    "payment-required": Buffer.from(JSON.stringify({ x402Version: 2, accepts: [base] }), "utf8").toString("base64"),
+    "x-payment-required": Buffer.from(JSON.stringify({ x402Version: 2, accepts: [{ ...base, maxAmountRequired: "20000" }] }), "utf8").toString("base64"),
+  },
+} });
+assert.equal(mirrorDrift.decision, "review");
+assert.equal(mirrorDrift.challengeConsistency.consistent, false);
+assert.match(mirrorDrift.warnings.join(" | "), /mirrors disagree/);
 
 console.log("x402-envelope-auditor header-only regression: pass");

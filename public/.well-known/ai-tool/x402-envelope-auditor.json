@@ -168,6 +168,49 @@
           }
         }
       },
+      "challengeConsistency": {
+        "type": "object",
+        "required": [
+          "headerNames",
+          "rawJsonHeaderNames",
+          "payloadVersions",
+          "bodyMirrorPresent",
+          "consistent",
+          "mismatches"
+        ],
+        "properties": {
+          "headerNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rawJsonHeaderNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payloadVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bodyMirrorPresent": {
+            "type": "boolean"
+          },
+          "consistent": {
+            "type": "boolean"
+          },
+          "mismatches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "warnings": {
         "type": "array",
         "items": {
@@ -221,5 +264,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x3f872c0fdd6f7d665ed36154c41ecaf383c83516c3863715744183dcbe093cf0"
+  "manifestHash": "0xa73180f6e5075c72fba0e0b04ad111f122510364a9d9d349c21f1274f47daddb"
 }
