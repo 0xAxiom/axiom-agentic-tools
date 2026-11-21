@@ -38,6 +38,16 @@ assert.equal(headerOnly.requirementCount, 1);
 assert.deepEqual(headerOnly.evidence.sources, ["headers.payment-required", "headers.payment-required.accepts"]);
 assert.equal(headerOnly.challengeConsistency.consistent, true);
 
+const reorderedMirror = await handler({ input: {
+  envelope: { accepts: [{ network: base.network, scheme: base.scheme, asset: base.asset, payTo: base.payTo, maxAmountRequired: base.maxAmountRequired }] },
+  headers: {
+    "payment-required": Buffer.from(JSON.stringify({ accepts: [{ ...base }] }), "utf8").toString("base64"),
+  },
+  maxUsdc: 0.05,
+} });
+assert.equal(reorderedMirror.decision, "allow");
+assert.equal(reorderedMirror.challengeConsistency.consistent, true);
+
 const rawHeader = await handler({ input: {
   headers: { "payment-required": JSON.stringify({ x402Version: 2, accepts: [base] }) },
   maxUsdc: 0.05,

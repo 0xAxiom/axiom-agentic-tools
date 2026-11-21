@@ -28,12 +28,20 @@ function headerEntries(headers) {
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
 }
 
-function canonicalRequirements(value) {
-  if (Array.isArray(value)) return JSON.stringify(value);
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
   if (value && typeof value === "object") {
-    if (Array.isArray(value.accepts)) return JSON.stringify(value.accepts);
-    if (Array.isArray(value.paymentRequirements)) return JSON.stringify(value.paymentRequirements);
-    if (Array.isArray(value.requirements)) return JSON.stringify(value.requirements);
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function canonicalRequirements(value) {
+  if (Array.isArray(value)) return stableJson(value);
+  if (value && typeof value === "object") {
+    if (Array.isArray(value.accepts)) return stableJson(value.accepts);
+    if (Array.isArray(value.paymentRequirements)) return stableJson(value.paymentRequirements);
+    if (Array.isArray(value.requirements)) return stableJson(value.requirements);
   }
   return null;
 }
