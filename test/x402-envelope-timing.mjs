@@ -66,4 +66,11 @@ assert.equal(mirrorDrift.decision, "review");
 assert.equal(mirrorDrift.challengeConsistency.consistent, false);
 assert.match(mirrorDrift.warnings.join(" | "), /mirrors disagree/);
 
+const malformedHeader = await handler({ input: {
+  headers: { "payment-required": "not-valid-base64-json" },
+} });
+assert.equal(malformedHeader.decision, "deny");
+assert.deepEqual(malformedHeader.challengeConsistency.unparsedHeaderNames, ["payment-required"]);
+assert.match(malformedHeader.warnings.join(" | "), /neither JSON nor valid base64 JSON/);
+
 console.log("x402-envelope-auditor header-only regression: pass");

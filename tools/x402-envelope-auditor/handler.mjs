@@ -58,6 +58,9 @@ function challengeConsistency(headers, envelope) {
   const rawJsonHeaderNames = rows
     .filter(row => /^\s*[\[{]/.test(row.raw) && parseMaybeJson(row.raw) && typeof parseMaybeJson(row.raw) === "object")
     .map(row => row.name);
+  const unparsedHeaderNames = rows
+    .filter(row => typeof row.parsed === "string")
+    .map(row => row.name);
   const fingerprints = rows.map(row => canonicalRequirements(row.parsed)).filter(Boolean);
   const bodyFingerprint = canonicalRequirements(envelope);
   const versions = [...rows.map(row => challengeVersion(row.parsed)), challengeVersion(envelope)]
@@ -66,6 +69,7 @@ function challengeConsistency(headers, envelope) {
   const uniqueVersions = new Set(versions);
   const mismatches = [];
   if (rawJsonHeaderNames.length) mismatches.push("payment challenge header is raw JSON; expected base64 JSON");
+  if (unparsedHeaderNames.length) mismatches.push("payment challenge header is neither JSON nor valid base64 JSON");
   if (uniqueFingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
   if (bodyFingerprint && uniqueFingerprints.size && !uniqueFingerprints.has(bodyFingerprint)) mismatches.push("payment challenge body disagrees with header challenge");
   if (uniqueVersions.size > 1) mismatches.push("payment challenge payload versions disagree");
@@ -73,6 +77,7 @@ function challengeConsistency(headers, envelope) {
   return {
     headerNames: rows.map(row => row.name),
     rawJsonHeaderNames,
+    unparsedHeaderNames,
     payloadVersions: [...uniqueVersions],
     bodyMirrorPresent: Boolean(bodyFingerprint),
     consistent: mismatches.length === 0,
