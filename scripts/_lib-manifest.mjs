@@ -150,4 +150,52 @@ export function buildErc8257ToolManifest(spec) {
   return { ...body, manifestHash: manifestHash(body) };
 }
 
-export default { buildManifest, buildSingleToolManifest, buildErc8257ToolManifest, manifestHash };
+export function verifyErc8257Manifest(bytes, { expectedMetadataURI, expectedCreatorAddress } = {}) {
+  const errors = [];
+  let text;
+  let doc;
+  if (!(bytes instanceof Uint8Array)) errors.push("bytes_type");
+  if (bytes?.[0] === 0xef && bytes?.[1] === 0xbb && bytes?.[2] === 0xbf) errors.push("utf8_bom");
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    errors.push("invalid_utf8");
+  }
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    errors.push("invalid_json");
+  }
+
+  const checkNfc = value => {
+    if (typeof value === "string" && value !== value.normalize("NFC")) errors.push("non_nfc_string");
+    else if (Array.isArray(value)) value.forEach(checkNfc);
+    else if (value && typeof value === "object") Object.values(value).forEach(checkNfc);
+  };
+  if (doc) checkNfc(doc);
+
+  if (doc && expectedMetadataURI !== undefined) {
+    let expected;
+    try {
+      expected = new URL(expectedMetadataURI);
+      if (expected.protocol !== "https:" || !expected.pathname.startsWith("/.well-known/ai-tool/")) errors.push("metadata_uri_shape");
+    } catch {
+      errors.push("metadata_uri_shape");
+    }
+    if (doc.metadataURI !== expectedMetadataURI) errors.push("metadata_uri_mismatch");
+  }
+  if (doc && expectedCreatorAddress !== undefined) {
+    const creator = String(doc.creatorAddress || "");
+    if (!/^0x[0-9a-f]{40}$/.test(creator)) errors.push("creator_address_format");
+    if (creator.toLowerCase() !== String(expectedCreatorAddress).toLowerCase()) errors.push("creator_binding_mismatch");
+  }
+  if (doc) {
+    const recorded = doc.manifestHash;
+    if (!/^0x[0-9a-f]{64}$/.test(String(recorded || ""))) errors.push("manifest_hash_format");
+    const { manifestHash: ignored, ...hashable } = doc;
+    if (typeof recorded === "string" && recorded !== manifestHash(hashable)) errors.push("manifest_hash_mismatch");
+  }
+  return { ok: errors.length === 0, errors: [...new Set(errors)] };
+}
+
+export default { buildManifest, buildSingleToolManifest, buildErc8257ToolManifest, manifestHash, verifyErc8257Manifest };

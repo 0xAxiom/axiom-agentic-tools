@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { manifestHash } from "./_lib-manifest.mjs";
+import { manifestHash, verifyErc8257Manifest } from "./_lib-manifest.mjs";
 
 const manifest = {
   z: "é",
@@ -21,4 +21,39 @@ assert.equal(
 );
 assert.notEqual(manifestHash({ ...manifest, extension: "changes-the-commitment" }), manifestHash(manifest));
 
-console.log("✓ ERC-8257 manifest hash uses JCS + keccak256 over the full document");
+const valid = {
+  schemaVersion: "erc-8257-tool-manifest/v1",
+  slug: "example",
+  name: "Example",
+  description: "A valid fixture",
+  creatorAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  metadataURI: "https://agentic.example/.well-known/ai-tool/example.json",
+  endpoint: "https://agentic.example/api/example",
+  inputSchema: { type: "object" },
+};
+const validHashable = { ...valid };
+const validBytes = new TextEncoder().encode(JSON.stringify({ ...valid, manifestHash: manifestHash(validHashable) }));
+assert.deepEqual(
+  verifyErc8257Manifest(validBytes, {
+    expectedMetadataURI: valid.metadataURI,
+    expectedCreatorAddress: valid.creatorAddress,
+  }),
+  { ok: true, errors: [] },
+);
+assert.equal(
+  verifyErc8257Manifest(new TextEncoder().encode(`${String.fromCharCode(0xfeff)}${new TextDecoder().decode(validBytes)}`), {
+    expectedMetadataURI: valid.metadataURI,
+    expectedCreatorAddress: valid.creatorAddress,
+  }).errors[0],
+  "utf8_bom",
+);
+assert.ok(verifyErc8257Manifest(validBytes, {
+  expectedMetadataURI: "https://agentic.example/.well-known/ai-tool/other.json",
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("metadata_uri_mismatch"));
+assert.ok(verifyErc8257Manifest(validBytes, {
+  expectedMetadataURI: valid.metadataURI,
+  expectedCreatorAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+}).errors.includes("creator_binding_mismatch"));
+
+console.log("✓ ERC-8257 manifest verifier enforces URI, creator, byte, and hash bindings");
