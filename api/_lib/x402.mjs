@@ -16,8 +16,9 @@
  *
  * Zero deps beyond globalThis.fetch.
  *
- * Spec: https://github.com/coinbase/x402/blob/main/specs/x402-specification-v2.md
- * Bazaar ext: https://github.com/coinbase/x402/blob/main/specs/extensions/bazaar.md
+ * Canonical upstream: https://github.com/x402-foundation/x402
+ * Spec: https://github.com/x402-foundation/x402/tree/main/specs
+ * Bazaar ext: https://github.com/x402-foundation/x402/blob/main/specs/extensions/bazaar.md
  */
 
 export const USDC_BASE_ADDR = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -27,11 +28,16 @@ export const USDC_BASE_ADDR = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const DEFAULT_NETWORK = "eip155:8453";
 export const DEFAULT_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
 export const DEFAULT_PAY_TO = "0xef2cc7d15d3421629f93ffa39727f14179f31c75";
+export const SUPPORTED_PAYMENT_PAIRS = new Set(["exact|eip155:8453"]);
 
 export function normalizeNetwork(network) {
   // Some Vercel envs still carry the old v1 alias. Keep operator env drift from
   // leaking a v1 `base` value into v2 PaymentRequired envelopes.
   return network === "base" ? DEFAULT_NETWORK : network;
+}
+
+export function isSupportedPaymentPair(scheme, network) {
+  return SUPPORTED_PAYMENT_PAIRS.has(`${scheme}|${normalizeNetwork(network)}`);
 }
 
 /**
@@ -112,6 +118,16 @@ async function authHeaders(method, verbPath) {
 
 export function isCdpFacilitator() {
   return /^https:\/\/api\.cdp\.coinbase\.com/.test(FACILITATOR_URL);
+}
+
+/**
+ * Production must not silently select the public x402.org facilitator.
+ * CDP's default and an explicitly configured self-hosted facilitator are valid.
+ */
+export function validateFacilitatorConfig({ facilitatorUrl = FACILITATOR_URL, nodeEnv = process.env.NODE_ENV } = {}) {
+  const isPublic = /^https:\/\/(?:www\.)?x402\.org(?:\/|$)/i.test(facilitatorUrl);
+  const ok = nodeEnv !== "production" || !isPublic;
+  return { ok, isPublic, facilitatorUrl, reason: ok ? null : "production_public_facilitator" };
 }
 
 /**
@@ -489,7 +505,10 @@ export default {
   DEFAULT_NETWORK,
   DEFAULT_FACILITATOR_URL,
   DEFAULT_PAY_TO,
+  SUPPORTED_PAYMENT_PAIRS,
+  isSupportedPaymentPair,
   isCdpFacilitator,
+  validateFacilitatorConfig,
   dollarsToAtomicUSDC,
   buildPaymentRequirements,
   buildPaymentRequired,

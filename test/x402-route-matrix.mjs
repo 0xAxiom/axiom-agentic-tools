@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/**
+ * Focused x402 conformance check for the advertised route matrix.
+ *
+ * The Foundation separates scheme and network support. Every paid tool must
+ * advertise a pair emitted by this module, and production must not silently
+ * select the public x402.org facilitator.
+ */
+
+import {
+  DEFAULT_FACILITATOR_URL,
+  buildPaymentRequirements,
+  isSupportedPaymentPair,
+  normalizeNetwork,
+  validateFacilitatorConfig,
+} from "../api/_lib/x402.mjs";
+import { list as registryList } from "../api/_lib/registry.mjs";
+
+const failures = [];
+function assert(condition, message) {
+  if (!condition) failures.push(message);
+}
+
+const specs = await registryList();
+for (const spec of specs) {
+  if (spec.priceUsd === 0) continue;
+  const advertisedScheme = spec.x402?.scheme || "exact";
+  const advertisedNetwork = normalizeNetwork(spec.x402?.network || "eip155:8453");
+  assert(
+    isSupportedPaymentPair(advertisedScheme, advertisedNetwork),
+    `${spec.slug}: unsupported advertised pair ${advertisedScheme}|${advertisedNetwork}`,
+  );
+
+  const emitted = buildPaymentRequirements({}, { priceUsd: String(spec.priceUsd) });
+  assert(emitted.scheme === advertisedScheme, `${spec.slug}: emitted scheme ${emitted.scheme} != advertised ${advertisedScheme}`);
+  assert(emitted.network === advertisedNetwork, `${spec.slug}: emitted network ${emitted.network} != advertised ${advertisedNetwork}`);
+  assert(isSupportedPaymentPair(emitted.scheme, emitted.network), `${spec.slug}: emitted pair is not explicitly supported`);
+}
+
+const defaultProduction = validateFacilitatorConfig({ facilitatorUrl: DEFAULT_FACILITATOR_URL, nodeEnv: "production" });
+assert(defaultProduction.ok, `default production facilitator rejected: ${defaultProduction.reason}`);
+const publicProduction = validateFacilitatorConfig({ facilitatorUrl: "https://x402.org/facilitator", nodeEnv: "production" });
+assert(!publicProduction.ok && publicProduction.reason === "production_public_facilitator", "public facilitator must fail closed in production");
+
+if (failures.length) {
+  process.stderr.write(`x402 route matrix failed (${failures.length}):\n${failures.map(f => `- ${f}`).join("\n")}\n`);
+  process.exit(1);
+}
+
+process.stdout.write(`x402 route matrix passed: ${specs.filter(s => s.priceUsd !== 0).length} paid routes; exact|eip155:8453 explicitly supported; production facilitator gate passed\n`);
