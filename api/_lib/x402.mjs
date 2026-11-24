@@ -131,6 +131,22 @@ export function validateFacilitatorConfig({ facilitatorUrl = FACILITATOR_URL, no
 }
 
 /**
+ * Validate the signing-bound payment configuration before an envelope is emitted.
+ * A supported pair with a malformed payTo is still unsafe: clients could sign a
+ * quote that cannot settle to the intended recipient.
+ */
+export function validatePaymentConfig({ scheme = "exact", network = NETWORK, payTo = PAY_TO } = {}) {
+  const normalizedNetwork = normalizeNetwork(network);
+  if (!isSupportedPaymentPair(scheme, normalizedNetwork)) {
+    return { ok: false, reason: "unsupported_payment_pair", scheme, network: normalizedNetwork };
+  }
+  if (!/^0x[0-9a-fA-F]{40}$/.test(String(payTo))) {
+    return { ok: false, reason: "invalid_payTo", scheme, network: normalizedNetwork };
+  }
+  return { ok: true, reason: null, scheme, network: normalizedNetwork, payTo: String(payTo) };
+}
+
+/**
  * Convert dollars (e.g. "0.10") to USDC atomic units (6 decimals).
  * Always returns a string to avoid JSON-number precision loss.
  */
@@ -271,6 +287,8 @@ function buildBazaarExtensionV2(spec, publicBaseUrl) {
  * @param {number} [opts.maxTimeoutSeconds] default 60
  */
 export function buildPaymentRequirements(req, opts = {}) {
+  const config = validatePaymentConfig();
+  if (!config.ok) throw new Error(`invalid x402 payment configuration: ${config.reason}`);
   const atomic = dollarsToAtomicUSDC(opts.priceUsd ?? "0.01");
   const maxTimeoutSeconds = opts.maxTimeoutSeconds ?? 60;
   const extra = { name: "USD Coin", version: "2" };

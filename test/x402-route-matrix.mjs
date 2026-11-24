@@ -13,6 +13,7 @@ import {
   isSupportedPaymentPair,
   normalizeNetwork,
   validateFacilitatorConfig,
+  validatePaymentConfig,
 } from "../api/_lib/x402.mjs";
 import { list as registryList } from "../api/_lib/registry.mjs";
 
@@ -41,6 +42,12 @@ const defaultProduction = validateFacilitatorConfig({ facilitatorUrl: DEFAULT_FA
 assert(defaultProduction.ok, `default production facilitator rejected: ${defaultProduction.reason}`);
 const publicProduction = validateFacilitatorConfig({ facilitatorUrl: "https://x402.org/facilitator", nodeEnv: "production" });
 assert(!publicProduction.ok && publicProduction.reason === "production_public_facilitator", "public facilitator must fail closed in production");
+const validPayment = validatePaymentConfig({ payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75", network: "base" });
+assert(validPayment.ok && validPayment.network === "eip155:8453", "Base alias must normalize to the supported v2 network");
+const invalidRecipient = validatePaymentConfig({ payTo: "0xdeadbeef", network: "eip155:8453" });
+assert(!invalidRecipient.ok && invalidRecipient.reason === "invalid_payTo", "malformed payTo must fail closed");
+const invalidPair = validatePaymentConfig({ scheme: "upto", network: "eip155:8453", payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75" });
+assert(!invalidPair.ok && invalidPair.reason === "unsupported_payment_pair", "unsupported scheme/network pairs must fail closed");
 
 if (failures.length) {
   process.stderr.write(`x402 route matrix failed (${failures.length}):\n${failures.map(f => `- ${f}`).join("\n")}\n`);
