@@ -28,6 +28,63 @@ function headerEntries(headers) {
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
 }
 
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function canonicalRequirements(value) {
+  if (Array.isArray(value)) return stableJson(value);
+  if (value && typeof value === "object") {
+    if (Array.isArray(value.accepts)) return stableJson(value.accepts);
+    if (Array.isArray(value.paymentRequirements)) return stableJson(value.paymentRequirements);
+    if (Array.isArray(value.requirements)) return stableJson(value.requirements);
+  }
+  return null;
+}
+
+function challengeVersion(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value.x402Version ?? value.version ?? value.x402?.version ?? null;
+}
+
+function challengeConsistency(headers, envelope) {
+  const rows = headerEntries(headers)
+    .filter(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name))
+    .map(([name, raw]) => ({ name, raw, parsed: parseMaybeJson(raw) }));
+  const rawJsonHeaderNames = rows
+    .filter(row => /^\s*[\[{]/.test(row.raw) && parseMaybeJson(row.raw) && typeof parseMaybeJson(row.raw) === "object")
+    .map(row => row.name);
+  const unparsedHeaderNames = rows
+    .filter(row => typeof row.parsed === "string")
+    .map(row => row.name);
+  const fingerprints = rows.map(row => canonicalRequirements(row.parsed)).filter(Boolean);
+  const bodyFingerprint = canonicalRequirements(envelope);
+  const versions = [...rows.map(row => challengeVersion(row.parsed)), challengeVersion(envelope)]
+    .filter(value => value != null && value !== "").map(String);
+  const uniqueFingerprints = new Set(fingerprints);
+  const uniqueVersions = new Set(versions);
+  const mismatches = [];
+  if (rawJsonHeaderNames.length) mismatches.push("payment challenge header is raw JSON; expected base64 JSON");
+  if (unparsedHeaderNames.length) mismatches.push("payment challenge header is neither JSON nor valid base64 JSON");
+  if (uniqueFingerprints.size > 1) mismatches.push("payment challenge header mirrors disagree");
+  if (bodyFingerprint && uniqueFingerprints.size && !uniqueFingerprints.has(bodyFingerprint)) mismatches.push("payment challenge body disagrees with header challenge");
+  if (uniqueVersions.size > 1) mismatches.push("payment challenge payload versions disagree");
+  if (rows.length && versions.length && [...uniqueVersions].some(version => version !== "2")) mismatches.push("payment challenge payload version is not x402 v2");
+  return {
+    headerNames: rows.map(row => row.name),
+    rawJsonHeaderNames,
+    unparsedHeaderNames,
+    payloadVersions: [...uniqueVersions],
+    bodyMirrorPresent: Boolean(bodyFingerprint),
+    consistent: mismatches.length === 0,
+    mismatches,
+  };
+}
+
 function collectCandidates(envelope, headers) {
   const sources = [];
   const parsedEnvelope = parseMaybeJson(envelope);
@@ -84,9 +141,21 @@ function atomicUsdcToDecimal(amount) {
   }
 }
 
+function normalizeAtomicAmount(value) {
+  if (value == null) return null;
+  const text = String(value).trim();
+  if (!/^\d+$/.test(text)) return null;
+  try { return BigInt(text).toString(); } catch { return null; }
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
-  const rawAmount = req.maxAmountRequired ?? req.amount ?? req.maxAmount ?? req.price ?? null;
+  const maxAmountRequired = req.maxAmountRequired ?? req.maxAmount ?? req.price ?? null;
+  const amount = req.amount ?? null;
+  const rawAmount = maxAmountRequired ?? amount;
+  const normalizedMax = normalizeAtomicAmount(maxAmountRequired);
+  const normalizedAmount = normalizeAtomicAmount(amount);
+  const amountAliasMismatch = normalizedMax != null && normalizedAmount != null && normalizedMax !== normalizedAmount;
   const network = req.network ?? req.chain ?? null;
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
@@ -96,6 +165,8 @@ function normalizeRequirement(req) {
     asset: asset == null ? null : String(asset),
     payTo: req.payTo ?? req.recipient ?? null,
     maxAmountRequired: rawAmount == null ? null : String(rawAmount),
+    amount: amount == null ? null : String(amount),
+    amountAliasMismatch,
     usdc: atomicUsdcToDecimal(rawAmount),
     resource: req.resource ?? null,
     description: req.description ?? null,
@@ -107,12 +178,55 @@ function unique(values) {
   return [...new Set(values.filter(v => v != null && v !== "").map(String))];
 }
 
+function parseTime(value) {
+  if (value == null || value === "") return null;
+  if (typeof value === "number" && Number.isFinite(value)) return value > 10_000_000_000 ? value : value * 1000;
+  const text = String(value).trim();
+  if (/^\d+$/.test(text)) {
+    const number = Number(text);
+    return Number.isFinite(number) ? (number > 10_000_000_000 ? number : number * 1000) : null;
+  }
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function timingFor(requirements) {
+  const now = Date.now();
+  const rows = requirements.map((requirement) => {
+    const expiresAt = requirement.expiresAt ?? requirement.expires_at ?? requirement.expiry ?? requirement.deadline ?? requirement.validUntil ?? requirement.extra?.expiresAt ?? requirement.extra?.expiry ?? null;
+    const validAfter = requirement.validAfter ?? requirement.valid_after ?? requirement.notBefore ?? requirement.not_before ?? requirement.extra?.validAfter ?? requirement.extra?.valid_after ?? null;
+    const expiresAtMs = parseTime(expiresAt);
+    const validAfterMs = parseTime(validAfter);
+    return {
+      expiresAtMs,
+      validAfterMs,
+      expired: expiresAtMs == null ? null : expiresAtMs <= now,
+      notYetValid: validAfterMs == null ? null : validAfterMs > now,
+      invalidWindow: expiresAtMs != null && validAfterMs != null && validAfterMs >= expiresAtMs,
+      hasUnparseableExpiry: expiresAt != null && expiresAtMs == null,
+      hasUnparseableValidAfter: validAfter != null && validAfterMs == null,
+    };
+  });
+  return {
+    expiredCount: rows.filter(row => row.expired === true).length,
+    notYetValidCount: rows.filter(row => row.notYetValid === true).length,
+    invalidWindowCount: rows.filter(row => row.invalidWindow).length,
+    unparseableExpiryCount: rows.filter(row => row.hasUnparseableExpiry).length,
+    unparseableValidAfterCount: rows.filter(row => row.hasUnparseableValidAfter).length,
+  };
+}
+
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, maxUsdc } = input || {};
-  if (envelope == null) throw new AgenticToolError("bad_input", "envelope is required");
+  const hasPaymentHeader = headerEntries(headers).some(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment"));
+  if (envelope == null && !hasPaymentHeader) {
+    throw new AgenticToolError("bad_input", "provide envelope or payment-required headers");
+  }
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
+  const challenge = challengeConsistency(headers, parsedEnvelope);
   const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const timing = timingFor(firstRequirementArray(candidates));
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
@@ -143,15 +257,35 @@ export async function handler({ input }) {
   if (requirements.length === 0) warnings.push("no payment requirements found");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
+  if (requirements.some(r => r.amountAliasMismatch)) warnings.push("one or more requirements disagree on amount and maxAmountRequired");
   if (requirements.some(r => String(r.scheme || "").toLowerCase() !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
   if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (timing.expiredCount > 0) warnings.push("one or more requirements are expired");
+  if (timing.notYetValidCount > 0) warnings.push("one or more requirements are not valid yet");
+  if (timing.invalidWindowCount > 0) warnings.push("one or more requirements have an invalid timing window");
+  if (timing.unparseableExpiryCount > 0) warnings.push("one or more expiry values could not be parsed");
+  if (timing.unparseableValidAfterCount > 0) warnings.push("one or more validAfter values could not be parsed");
+  warnings.push(...challenge.mismatches);
 
   let decision = "deny";
-  if (baseCompatible && withinBudget !== false && cheapestCompatible?.usdc != null) decision = "allow";
-  else if (baseCompatible) decision = "review";
+  const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
+  const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
+  if (baseCompatible && amountAliasesSafe && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent) decision = "allow";
+  else if (baseCompatible && timingSafe) decision = "review";
+
+  // This tool is a pre-signing auditor. Make the boundary explicit in the
+  // machine-readable receipt so downstream agents cannot mistake an allow
+  // decision for evidence that a signer or payment path already ran.
+  const signerEvidence = {
+    signerCalled: false,
+    paymentSubmitted: false,
+    beforeSigningVerdict: decision,
+    mayInvokeSigner: decision === "allow",
+    noSignerCalledOnDenyOrReview: true,
+  };
 
   return {
     ok: decision === "allow",
@@ -166,11 +300,14 @@ export async function handler({ input }) {
     baseCompatible,
     withinBudget,
     requirements,
+    timing,
+    challengeConsistency: challenge,
     warnings,
     evidence: {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      ...signerEvidence,
     },
   };
 }

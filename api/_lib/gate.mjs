@@ -40,7 +40,7 @@ import { warn } from "./log.mjs";
  *   payment?: { type: 'x402', wallet?: string, transaction?: string, verified?: boolean },
  *   envelope?: object,
  *   settleResponseHeader?: string,
- *   errorCode?: 'payment_invalid' | 'payment_failed'
+ *   errorCode?: 'payment_invalid' | 'payment_failed' | 'payment_pending'
  * }>}
  */
 export async function checkAccess(req, opts = {}) {
@@ -105,7 +105,7 @@ export async function checkAccess(req, opts = {}) {
     return {
       allowed: false,
       envelope: buildPaymentRequired(req, { ...safeOpts, error: settle.reason || "payment_failed" }),
-      errorCode: "payment_failed",
+      errorCode: settle.pending ? "payment_pending" : "payment_failed",
     };
   }
 

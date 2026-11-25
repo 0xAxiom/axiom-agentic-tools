@@ -48,9 +48,8 @@
         "description": "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it."
       }
     },
-    "required": [
-      "envelope"
-    ]
+    "description": "Provide either envelope or headers. Header-only audits are supported for clients that preserve x402 payment-required response headers without a response body.",
+    "required": []
   },
   "outputSchema": {
     "type": "object",
@@ -67,6 +66,7 @@
       "baseCompatible",
       "withinBudget",
       "requirements",
+      "timing",
       "warnings",
       "evidence"
     ],
@@ -136,6 +136,81 @@
           "type": "object"
         }
       },
+      "timing": {
+        "type": "object",
+        "required": [
+          "expiredCount",
+          "notYetValidCount",
+          "invalidWindowCount",
+          "unparseableExpiryCount",
+          "unparseableValidAfterCount"
+        ],
+        "properties": {
+          "expiredCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notYetValidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "invalidWindowCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparseableExpiryCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparseableValidAfterCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "challengeConsistency": {
+        "type": "object",
+        "required": [
+          "headerNames",
+          "rawJsonHeaderNames",
+          "payloadVersions",
+          "bodyMirrorPresent",
+          "consistent",
+          "mismatches"
+        ],
+        "properties": {
+          "headerNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rawJsonHeaderNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payloadVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bodyMirrorPresent": {
+            "type": "boolean"
+          },
+          "consistent": {
+            "type": "boolean"
+          },
+          "mismatches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "warnings": {
         "type": "array",
         "items": {
@@ -143,7 +218,39 @@
         }
       },
       "evidence": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "signerCalled",
+          "paymentSubmitted",
+          "beforeSigningVerdict",
+          "mayInvokeSigner",
+          "noSignerCalledOnDenyOrReview"
+        ],
+        "properties": {
+          "signerCalled": {
+            "type": "boolean",
+            "const": false
+          },
+          "paymentSubmitted": {
+            "type": "boolean",
+            "const": false
+          },
+          "beforeSigningVerdict": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "review",
+              "deny"
+            ]
+          },
+          "mayInvokeSigner": {
+            "type": "boolean"
+          },
+          "noSignerCalledOnDenyOrReview": {
+            "type": "boolean",
+            "const": true
+          }
+        }
       }
     }
   },
@@ -157,5 +264,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-a68340cb5a134ade40d6e14fe399608dfccbc5c25c780f85011b502f9dfdaa0d"
+  "manifestHash": "0xa73180f6e5075c72fba0e0b04ad111f122510364a9d9d349c21f1274f47daddb"
 }
