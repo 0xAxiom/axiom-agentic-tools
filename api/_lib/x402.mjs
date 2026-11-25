@@ -140,10 +140,14 @@ export function validatePaymentConfig({ scheme = "exact", network = NETWORK, pay
   if (!isSupportedPaymentPair(scheme, normalizedNetwork)) {
     return { ok: false, reason: "unsupported_payment_pair", scheme, network: normalizedNetwork };
   }
-  if (!/^0x[0-9a-fA-F]{40}$/.test(String(payTo))) {
+  const payToString = String(payTo);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(payToString)) {
     return { ok: false, reason: "invalid_payTo", scheme, network: normalizedNetwork };
   }
-  return { ok: true, reason: null, scheme, network: normalizedNetwork, payTo: String(payTo) };
+  if (/^0x0{40}$/i.test(payToString)) {
+    return { ok: false, reason: "zero_payTo", scheme, network: normalizedNetwork };
+  }
+  return { ok: true, reason: null, scheme, network: normalizedNetwork, payTo: payToString };
 }
 
 /**

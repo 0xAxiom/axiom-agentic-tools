@@ -46,6 +46,8 @@ const validPayment = validatePaymentConfig({ payTo: "0xef2cc7d15d3421629f93ffa39
 assert(validPayment.ok && validPayment.network === "eip155:8453", "Base alias must normalize to the supported v2 network");
 const invalidRecipient = validatePaymentConfig({ payTo: "0xdeadbeef", network: "eip155:8453" });
 assert(!invalidRecipient.ok && invalidRecipient.reason === "invalid_payTo", "malformed payTo must fail closed");
+const zeroRecipient = validatePaymentConfig({ payTo: "0x0000000000000000000000000000000000000000", network: "eip155:8453" });
+assert(!zeroRecipient.ok && zeroRecipient.reason === "zero_payTo", "zero payTo must fail closed");
 const invalidPair = validatePaymentConfig({ scheme: "upto", network: "eip155:8453", payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75" });
 assert(!invalidPair.ok && invalidPair.reason === "unsupported_payment_pair", "unsupported scheme/network pairs must fail closed");
 
