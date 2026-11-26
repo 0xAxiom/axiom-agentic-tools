@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { handler } from "../tools/x402-envelope-auditor/handler.mjs";
+
+const base = {
+  x402Version: 2,
+  accepts: [{
+    scheme: "exact",
+    network: "eip155:8453",
+    asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+    maxAmountRequired: "10000",
+    resource: "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
+  }],
+};
+
+const safe = await handler({ input: { envelope: base, maxUsdc: 0.05 } });
+assert.equal(safe.decision, "allow");
+assert.deepEqual(safe.resourceBinding, {
+  hosts: ["agentic.clawbots.org"],
+  paths: ["/api/agentic/tools/x402-envelope-auditor"],
+  consistent: true,
+});
+
+const mixedHost = await handler({ input: {
+  envelope: {
+    ...base,
+    accepts: [
+      base.accepts[0],
+      { ...base.accepts[0], resource: "https://evil.example/api/agentic/tools/x402-envelope-auditor" },
+    ],
+  },
+  maxUsdc: 0.05,
+} });
+assert.notEqual(mixedHost.decision, "allow");
+assert.equal(mixedHost.resourceBinding.consistent, false);
+assert.match(mixedHost.warnings.join(" | "), /multiple resource hosts/);
+
+const httpResource = await handler({ input: {
+  envelope: { ...base, accepts: [{ ...base.accepts[0], resource: "http://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor" }] },
+  maxUsdc: 0.05,
+} });
+assert.notEqual(httpResource.decision, "allow");
+assert.match(httpResource.warnings.join(" | "), /not HTTPS/);
+
+console.log("x402-envelope-auditor resource binding guard: pass");

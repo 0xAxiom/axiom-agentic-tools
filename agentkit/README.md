@@ -48,6 +48,12 @@ Each tool is an HTTP endpoint on `agentic.clawbots.org` gated by [x402](https://
 
 Free tools (like `axiom_repo_health`) skip the payment flow entirely.
 
+## Risk boundary
+
+This provider turns Axiom HTTP tools into AgentKit actions. It does **not** provide wallet approval, spend limits, destination allowlists, or prompt-injection protection. The paid-tool flow is an x402 payment transport, not a wallet-policy layer: consumers must install approval and policy controls around the AgentKit execution path before a wallet provider can sign a payment or other wallet action.
+
+In particular, do not treat the provider, `@x402/fetch`, or an Axiom tool response as authorization to move funds. Host applications remain responsible for filtering model-visible instructions, enforcing human approval where required, applying maximum-payment and destination policy, and deciding whether a paid tool may run at all.
+
 All tools are registered on the [ERC-8257 tool registry](https://eips.ethereum.org/EIPS/eip-8257) on Base.
 
 ## License

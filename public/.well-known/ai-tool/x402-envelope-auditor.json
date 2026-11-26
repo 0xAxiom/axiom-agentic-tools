@@ -48,9 +48,8 @@
         "description": "Optional caller budget in USDC. Emits a warning when the cheapest requirement exceeds it."
       }
     },
-    "required": [
-      "envelope"
-    ]
+    "description": "Provide either envelope or headers. Header-only audits are supported for clients that preserve x402 payment-required response headers without a response body.",
+    "required": []
   },
   "outputSchema": {
     "type": "object",
@@ -67,6 +66,8 @@
       "baseCompatible",
       "withinBudget",
       "requirements",
+      "resourceBinding",
+      "timing",
       "warnings",
       "evidence"
     ],
@@ -136,6 +137,106 @@
           "type": "object"
         }
       },
+      "resourceBinding": {
+        "type": "object",
+        "required": [
+          "hosts",
+          "paths",
+          "consistent"
+        ],
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "consistent": {
+            "type": "boolean"
+          }
+        }
+      },
+      "timing": {
+        "type": "object",
+        "required": [
+          "expiredCount",
+          "notYetValidCount",
+          "invalidWindowCount",
+          "unparseableExpiryCount",
+          "unparseableValidAfterCount"
+        ],
+        "properties": {
+          "expiredCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notYetValidCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "invalidWindowCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparseableExpiryCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unparseableValidAfterCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "challengeConsistency": {
+        "type": "object",
+        "required": [
+          "headerNames",
+          "rawJsonHeaderNames",
+          "payloadVersions",
+          "bodyMirrorPresent",
+          "consistent",
+          "mismatches"
+        ],
+        "properties": {
+          "headerNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rawJsonHeaderNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "payloadVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bodyMirrorPresent": {
+            "type": "boolean"
+          },
+          "consistent": {
+            "type": "boolean"
+          },
+          "mismatches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "warnings": {
         "type": "array",
         "items": {
@@ -143,7 +244,39 @@
         }
       },
       "evidence": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "signerCalled",
+          "paymentSubmitted",
+          "beforeSigningVerdict",
+          "mayInvokeSigner",
+          "noSignerCalledOnDenyOrReview"
+        ],
+        "properties": {
+          "signerCalled": {
+            "type": "boolean",
+            "const": false
+          },
+          "paymentSubmitted": {
+            "type": "boolean",
+            "const": false
+          },
+          "beforeSigningVerdict": {
+            "type": "string",
+            "enum": [
+              "allow",
+              "review",
+              "deny"
+            ]
+          },
+          "mayInvokeSigner": {
+            "type": "boolean"
+          },
+          "noSignerCalledOnDenyOrReview": {
+            "type": "boolean",
+            "const": true
+          }
+        }
       }
     }
   },
@@ -157,5 +290,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-a68340cb5a134ade40d6e14fe399608dfccbc5c25c780f85011b502f9dfdaa0d"
+  "manifestHash": "0x2aab354c8daf4bf14b295400d0c5122b55793b8d2832075c632dda97ade09dea"
 }

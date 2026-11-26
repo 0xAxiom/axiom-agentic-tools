@@ -16,8 +16,9 @@
  *
  * Zero deps beyond globalThis.fetch.
  *
- * Spec: https://github.com/coinbase/x402/blob/main/specs/x402-specification-v2.md
- * Bazaar ext: https://github.com/coinbase/x402/blob/main/specs/extensions/bazaar.md
+ * Canonical upstream: https://github.com/x402-foundation/x402
+ * Spec: https://github.com/x402-foundation/x402/tree/main/specs
+ * Bazaar ext: https://github.com/x402-foundation/x402/blob/main/specs/extensions/bazaar.md
  */
 
 export const USDC_BASE_ADDR = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
@@ -27,11 +28,16 @@ export const USDC_BASE_ADDR = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 export const DEFAULT_NETWORK = "eip155:8453";
 export const DEFAULT_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
 export const DEFAULT_PAY_TO = "0xef2cc7d15d3421629f93ffa39727f14179f31c75";
+export const SUPPORTED_PAYMENT_PAIRS = new Set(["exact|eip155:8453"]);
 
 export function normalizeNetwork(network) {
   // Some Vercel envs still carry the old v1 alias. Keep operator env drift from
   // leaking a v1 `base` value into v2 PaymentRequired envelopes.
   return network === "base" ? DEFAULT_NETWORK : network;
+}
+
+export function isSupportedPaymentPair(scheme, network) {
+  return SUPPORTED_PAYMENT_PAIRS.has(`${scheme}|${normalizeNetwork(network)}`);
 }
 
 /**
@@ -112,6 +118,36 @@ async function authHeaders(method, verbPath) {
 
 export function isCdpFacilitator() {
   return /^https:\/\/api\.cdp\.coinbase\.com/.test(FACILITATOR_URL);
+}
+
+/**
+ * Production must not silently select the public x402.org facilitator.
+ * CDP's default and an explicitly configured self-hosted facilitator are valid.
+ */
+export function validateFacilitatorConfig({ facilitatorUrl = FACILITATOR_URL, nodeEnv = process.env.NODE_ENV } = {}) {
+  const isPublic = /^https:\/\/(?:www\.)?x402\.org(?:\/|$)/i.test(facilitatorUrl);
+  const ok = nodeEnv !== "production" || !isPublic;
+  return { ok, isPublic, facilitatorUrl, reason: ok ? null : "production_public_facilitator" };
+}
+
+/**
+ * Validate the signing-bound payment configuration before an envelope is emitted.
+ * A supported pair with a malformed payTo is still unsafe: clients could sign a
+ * quote that cannot settle to the intended recipient.
+ */
+export function validatePaymentConfig({ scheme = "exact", network = NETWORK, payTo = PAY_TO } = {}) {
+  const normalizedNetwork = normalizeNetwork(network);
+  if (!isSupportedPaymentPair(scheme, normalizedNetwork)) {
+    return { ok: false, reason: "unsupported_payment_pair", scheme, network: normalizedNetwork };
+  }
+  const payToString = String(payTo);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(payToString)) {
+    return { ok: false, reason: "invalid_payTo", scheme, network: normalizedNetwork };
+  }
+  if (/^0x0{40}$/i.test(payToString)) {
+    return { ok: false, reason: "zero_payTo", scheme, network: normalizedNetwork };
+  }
+  return { ok: true, reason: null, scheme, network: normalizedNetwork, payTo: payToString };
 }
 
 /**
@@ -255,8 +291,15 @@ function buildBazaarExtensionV2(spec, publicBaseUrl) {
  * @param {number} [opts.maxTimeoutSeconds] default 60
  */
 export function buildPaymentRequirements(req, opts = {}) {
+  const config = validatePaymentConfig();
+  if (!config.ok) throw new Error(`invalid x402 payment configuration: ${config.reason}`);
   const atomic = dollarsToAtomicUSDC(opts.priceUsd ?? "0.01");
   const maxTimeoutSeconds = opts.maxTimeoutSeconds ?? 60;
+  const extra = { name: "USD Coin", version: "2" };
+  // x402 reserves these fields for non-default authorization flows. Never
+  // advertise a flow unless the caller supplied the explicit protocol value.
+  if (opts.assetTransferMethod !== undefined) extra.assetTransferMethod = opts.assetTransferMethod;
+  if (opts.paymentFlow !== undefined) extra.paymentFlow = opts.paymentFlow;
 
   return {
     scheme: "exact",
@@ -265,7 +308,7 @@ export function buildPaymentRequirements(req, opts = {}) {
     asset: USDC_BASE_ADDR,
     payTo: PAY_TO,
     maxTimeoutSeconds,
-    extra: { name: "USD Coin", version: "2" },
+    extra,
   };
 }
 
@@ -433,17 +476,30 @@ export async function settlePayment(paymentRequirements, paymentPayloadB64) {
     const facilitator = await getFacilitator();
     const { maxAmountRequired: _m, ...cleanReqs } = paymentRequirements;
     const r = await facilitator.settle(paymentPayload, cleanReqs);
-    return {
-      success: r.success === true,
-      transaction: r.transaction || null,
-      payer: r.payer || null,
-      network: r.network || NETWORK,
-      reason: r.errorReason || null,
-      extensionResponses: null,
-    };
+    return normalizeSettlementResult(r);
   } catch (err) {
     return { success: false, reason: err.message || "settle error" };
   }
+}
+
+/**
+ * Preserve non-terminal settlement state for callers that need reconciliation.
+ * Facilitators may return the pending sentinel either as errorReason or status.
+ */
+export function normalizeSettlementResult(result = {}) {
+  const reason = result.errorReason || result.reason || null;
+  const pending = result.pending === true
+    || result.status === "settlement_pending"
+    || reason === "settlement_pending";
+  return {
+    success: result.success === true,
+    pending,
+    transaction: result.transaction || result.txHash || null,
+    payer: result.payer || null,
+    network: result.network || NETWORK,
+    reason,
+    extensionResponses: result.extensionResponses || null,
+  };
 }
 
 
@@ -471,7 +527,10 @@ export default {
   DEFAULT_NETWORK,
   DEFAULT_FACILITATOR_URL,
   DEFAULT_PAY_TO,
+  SUPPORTED_PAYMENT_PAIRS,
+  isSupportedPaymentPair,
   isCdpFacilitator,
+  validateFacilitatorConfig,
   dollarsToAtomicUSDC,
   buildPaymentRequirements,
   buildPaymentRequired,

@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import {
+  buildPaymentRequirements,
+  normalizeSettlementResult,
+} from "../api/_lib/x402.mjs";
+
+const defaultRequirements = buildPaymentRequirements({}, { priceUsd: "0.10" });
+assert.deepEqual(defaultRequirements.extra, { name: "USD Coin", version: "2" });
+
+const escrowRequirements = buildPaymentRequirements({}, {
+  priceUsd: "0.10",
+  assetTransferMethod: "permit2",
+  paymentFlow: "escrow",
+});
+assert.equal(escrowRequirements.extra.assetTransferMethod, "permit2");
+assert.equal(escrowRequirements.extra.paymentFlow, "escrow");
+
+const pending = normalizeSettlementResult({
+  success: false,
+  errorReason: "settlement_pending",
+  txHash: "0xpending",
+  network: "eip155:8453",
+});
+assert.equal(pending.pending, true);
+assert.equal(pending.transaction, "0xpending");
+assert.equal(pending.network, "eip155:8453");
+
+const rejected = normalizeSettlementResult({ success: false, errorReason: "invalid_payment" });
+assert.equal(rejected.pending, false);
+assert.equal(rejected.transaction, null);
+
+console.log("x402 payment-flow + settlement-pending regression: pass");
