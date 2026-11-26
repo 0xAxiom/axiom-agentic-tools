@@ -66,6 +66,7 @@
       "baseCompatible",
       "withinBudget",
       "requirements",
+      "resourceBinding",
       "timing",
       "warnings",
       "evidence"
@@ -134,6 +135,31 @@
         "type": "array",
         "items": {
           "type": "object"
+        }
+      },
+      "resourceBinding": {
+        "type": "object",
+        "required": [
+          "hosts",
+          "paths",
+          "consistent"
+        ],
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "consistent": {
+            "type": "boolean"
+          }
         }
       },
       "timing": {
@@ -264,5 +290,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0xa73180f6e5075c72fba0e0b04ad111f122510364a9d9d349c21f1274f47daddb"
+  "manifestHash": "0x2aab354c8daf4bf14b295400d0c5122b55793b8d2832075c632dda97ade09dea"
 }

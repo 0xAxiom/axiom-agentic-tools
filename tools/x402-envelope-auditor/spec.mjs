@@ -47,7 +47,7 @@ export const spec = {
   },
   outputSchema: {
     type: "object",
-    required: ["ok", "decision", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "cheapestCompatible", "baseCompatible", "withinBudget", "requirements", "timing", "warnings", "evidence"],
+    required: ["ok", "decision", "requirementCount", "networks", "schemes", "payTo", "cheapestUsdc", "mostExpensiveUsdc", "cheapestCompatible", "baseCompatible", "withinBudget", "requirements", "resourceBinding", "timing", "warnings", "evidence"],
     properties: {
       ok: { type: "boolean" },
       decision: { type: "string", enum: ["allow", "review", "deny"] },
@@ -61,6 +61,15 @@ export const spec = {
       baseCompatible: { type: "boolean" },
       withinBudget: { type: ["boolean", "null"] },
       requirements: { type: "array", items: { type: "object" } },
+      resourceBinding: {
+        type: "object",
+        required: ["hosts", "paths", "consistent"],
+        properties: {
+          hosts: { type: "array", items: { type: "string" } },
+          paths: { type: "array", items: { type: "string" } },
+          consistent: { type: "boolean" },
+        },
+      },
       timing: {
         type: "object",
         required: ["expiredCount", "notYetValidCount", "invalidWindowCount", "unparseableExpiryCount", "unparseableValidAfterCount"],
@@ -126,6 +135,7 @@ export const spec = {
             asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
             payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
             maxAmountRequired: "10000",
+            resource: "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
           }],
         },
         maxUsdc: 0.05,
@@ -143,6 +153,11 @@ export const spec = {
         baseCompatible: true,
         withinBudget: true,
         requirements: [{ network: "eip155:8453", scheme: "exact", maxAmountRequired: "10000", usdc: 0.01 }],
+        resourceBinding: {
+          hosts: ["agentic.clawbots.org"],
+          paths: ["/api/agentic/tools/x402-envelope-auditor"],
+          consistent: true,
+        },
         warnings: [],
         evidence: {
           sources: ["envelope.accepts"],

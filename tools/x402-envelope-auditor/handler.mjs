@@ -148,6 +148,24 @@ function normalizeAtomicAmount(value) {
   try { return BigInt(text).toString(); } catch { return null; }
 }
 
+function resourceBinding(value) {
+  if (value == null || value === "") {
+    return { url: null, host: null, protocol: null, path: null, parseable: false };
+  }
+  try {
+    const url = new URL(String(value));
+    return {
+      url: String(value),
+      host: url.hostname.toLowerCase(),
+      protocol: url.protocol.toLowerCase(),
+      path: `${url.pathname || "/"}${url.search || ""}`,
+      parseable: true,
+    };
+  } catch {
+    return { url: String(value), host: null, protocol: null, path: null, parseable: false };
+  }
+}
+
 function normalizeRequirement(req) {
   if (!req || typeof req !== "object" || Array.isArray(req)) return null;
   const maxAmountRequired = req.maxAmountRequired ?? req.maxAmount ?? req.price ?? null;
@@ -159,6 +177,7 @@ function normalizeRequirement(req) {
   const network = req.network ?? req.chain ?? null;
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
+  const resource = resourceBinding(req.resource);
   return {
     scheme: scheme == null ? null : String(scheme),
     network: network == null ? null : String(network),
@@ -168,7 +187,11 @@ function normalizeRequirement(req) {
     amount: amount == null ? null : String(amount),
     amountAliasMismatch,
     usdc: atomicUsdcToDecimal(rawAmount),
-    resource: req.resource ?? null,
+    resource: resource.url,
+    resourceHost: resource.host,
+    resourceProtocol: resource.protocol,
+    resourcePath: resource.path,
+    resourceParseable: resource.parseable,
     description: req.description ?? null,
     rawKeys: Object.keys(req).sort(),
   };
@@ -231,6 +254,8 @@ export async function handler({ input }) {
   const networks = unique(requirements.map(r => r.network));
   const schemes = unique(requirements.map(r => r.scheme));
   const payTo = unique(requirements.map(r => r.payTo));
+  const resourceHosts = unique(requirements.map(r => r.resourceHost));
+  const resourcePaths = unique(requirements.map(r => r.resourcePath));
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
@@ -240,7 +265,7 @@ export async function handler({ input }) {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
     const schemeOk = String(r.scheme || "").toLowerCase() === "exact";
-    return networkOk && assetOk && schemeOk;
+    return networkOk && assetOk && schemeOk && r.resourceParseable && r.resourceProtocol === "https:" && Boolean(r.resourceHost);
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -263,6 +288,11 @@ export async function handler({ input }) {
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
+  if (requirements.some(r => !r.resourceParseable)) warnings.push("one or more requirements have an unparseable resource URL");
+  if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
+  if (requirements.some(r => r.resourceProtocol !== "https:")) warnings.push("one or more resource bindings are not HTTPS");
+  if (resourceHosts.length > 1) warnings.push("multiple resource hosts were present");
+  if (resourcePaths.length > 1) warnings.push("multiple resource paths were present");
   if (timing.expiredCount > 0) warnings.push("one or more requirements are expired");
   if (timing.notYetValidCount > 0) warnings.push("one or more requirements are not valid yet");
   if (timing.invalidWindowCount > 0) warnings.push("one or more requirements have an invalid timing window");
@@ -273,7 +303,8 @@ export async function handler({ input }) {
   let decision = "deny";
   const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
   const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
-  if (baseCompatible && amountAliasesSafe && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent) decision = "allow";
+  const resourceBindingSafe = resourceHosts.length === 1 && resourcePaths.length === 1 && requirements.every(r => r.resourceParseable && r.resourceProtocol === "https:");
+  if (baseCompatible && amountAliasesSafe && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent && resourceBindingSafe) decision = "allow";
   else if (baseCompatible && timingSafe) decision = "review";
 
   // This tool is a pre-signing auditor. Make the boundary explicit in the
@@ -300,6 +331,11 @@ export async function handler({ input }) {
     baseCompatible,
     withinBudget,
     requirements,
+    resourceBinding: {
+      hosts: resourceHosts,
+      paths: resourcePaths,
+      consistent: resourceBindingSafe,
+    },
     timing,
     challengeConsistency: challenge,
     warnings,
