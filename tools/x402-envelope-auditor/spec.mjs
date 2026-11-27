@@ -36,6 +36,11 @@ export const spec = {
         default: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         description: "Expected USDC asset address on Base.",
       },
+      expectedResource: {
+        type: "string",
+        format: "uri",
+        description: "Optional exact HTTPS resource URL the payment requirement must bind to before an allow decision.",
+      },
       maxUsdc: {
         type: "number",
         minimum: 0,

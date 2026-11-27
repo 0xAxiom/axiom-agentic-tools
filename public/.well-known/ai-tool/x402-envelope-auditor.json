@@ -42,6 +42,11 @@
         "default": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         "description": "Expected USDC asset address on Base."
       },
+      "expectedResource": {
+        "type": "string",
+        "format": "uri",
+        "description": "Optional exact HTTPS resource URL the payment requirement must bind to before an allow decision."
+      },
       "maxUsdc": {
         "type": "number",
         "minimum": 0,
@@ -290,5 +295,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x2aab354c8daf4bf14b295400d0c5122b55793b8d2832075c632dda97ade09dea"
+  "manifestHash": "0xc84090d6298aafafe418e12e285a594fdcd15837800ea25fb146ac901b51dce5"
 }

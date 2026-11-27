@@ -15,6 +15,22 @@ const base = {
 
 const safe = await handler({ input: { envelope: base, maxUsdc: 0.05 } });
 assert.equal(safe.decision, "allow");
+
+const exactResource = await handler({ input: {
+  envelope: base,
+  expectedResource: base.accepts[0].resource,
+  maxUsdc: 0.05,
+} });
+assert.equal(exactResource.decision, "allow");
+
+const wrongResource = await handler({ input: {
+  envelope: base,
+  expectedResource: "https://agentic.clawbots.org/api/agentic/tools/other-tool",
+  maxUsdc: 0.05,
+} });
+assert.notEqual(wrongResource.decision, "allow");
+assert.match(wrongResource.warnings.join(" | "), /expectedResource/);
+
 assert.deepEqual(safe.resourceBinding, {
   hosts: ["agentic.clawbots.org"],
   paths: ["/api/agentic/tools/x402-envelope-auditor"],

@@ -7,6 +7,7 @@ const base = {
   asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
   payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
   maxAmountRequired: "10000",
+  resource: "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
 };
 
 const expired = await handler({ input: { envelope: { accepts: [{ ...base, expiresAt: "2020-01-01T00:00:00Z" }] } } });
@@ -39,7 +40,7 @@ assert.deepEqual(headerOnly.evidence.sources, ["headers.payment-required", "head
 assert.equal(headerOnly.challengeConsistency.consistent, true);
 
 const reorderedMirror = await handler({ input: {
-  envelope: { accepts: [{ network: base.network, scheme: base.scheme, asset: base.asset, payTo: base.payTo, maxAmountRequired: base.maxAmountRequired }] },
+  envelope: { accepts: [{ network: base.network, scheme: base.scheme, asset: base.asset, payTo: base.payTo, maxAmountRequired: base.maxAmountRequired, resource: base.resource }] },
   headers: {
     "payment-required": Buffer.from(JSON.stringify({ accepts: [{ ...base }] }), "utf8").toString("base64"),
   },
