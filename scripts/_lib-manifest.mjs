@@ -178,7 +178,12 @@ export function verifyErc8257Manifest(bytes, { expectedMetadataURI, expectedCrea
     let expected;
     try {
       expected = new URL(expectedMetadataURI);
-      if (expected.protocol !== "https:" || !expected.pathname.startsWith("/.well-known/ai-tool/")) errors.push("metadata_uri_shape");
+      if (
+        expected.protocol !== "https:" ||
+        expected.search ||
+        expected.hash ||
+        !/^\/\.well-known\/ai-tool\/[a-z0-9][a-z0-9._-]*\.json$/.test(expected.pathname)
+      ) errors.push("metadata_uri_shape");
     } catch {
       errors.push("metadata_uri_shape");
     }

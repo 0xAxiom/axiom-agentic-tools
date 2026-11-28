@@ -55,5 +55,13 @@ assert.ok(verifyErc8257Manifest(validBytes, {
   expectedMetadataURI: valid.metadataURI,
   expectedCreatorAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 }).errors.includes("creator_binding_mismatch"));
+assert.ok(verifyErc8257Manifest(validBytes, {
+  expectedMetadataURI: "https://agentic.example/.well-known/ai-tool/example.json?cache=1",
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("metadata_uri_shape"));
+assert.ok(verifyErc8257Manifest(validBytes, {
+  expectedMetadataURI: "https://agentic.example/.well-known/ai-tool/nested/example.json",
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("metadata_uri_shape"));
 
 console.log("✓ ERC-8257 manifest verifier enforces URI, creator, byte, and hash bindings");
