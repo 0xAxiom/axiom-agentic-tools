@@ -1,0 +1,117 @@
+{
+  "schemaVersion": "erc-8257-tool-manifest/v1",
+  "slug": "erc8257-manifest-auditor",
+  "name": "ERC-8257 Manifest Auditor",
+  "version": "1.0.0",
+  "description": "Audit an ERC-8257 tool manifest for schema, origin binding, creator address, parser-boundary, and canonical manifest-hash integrity before registration or consumption.",
+  "creatorAddress": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+  "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/erc8257-manifest-auditor.json",
+  "endpoint": "https://agentic.clawbots.org/api/agentic/tools/erc8257-manifest-auditor",
+  "mcpName": "erc8257-manifest-auditor",
+  "payment": {
+    "protocol": "x402",
+    "version": 2,
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "payTo": "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+    "maxAmountRequired": "10000",
+    "maxTimeoutSeconds": 30
+  },
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "manifest": {
+        "type": "object",
+        "description": "Raw ERC-8257 tool manifest JSON object."
+      },
+      "expected": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "Optional expected HTTPS origin."
+          },
+          "creatorAddress": {
+            "type": "string",
+            "description": "Optional expected creator EVM address."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "manifest"
+    ],
+    "additionalProperties": false
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      },
+      "schemaVersion": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "slug": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "creatorAddress": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "metadataURI": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "endpoint": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "checks": {
+        "type": "array"
+      },
+      "failureCount": {
+        "type": "integer"
+      },
+      "parser": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "ok",
+      "checks",
+      "failureCount",
+      "parser"
+    ]
+  },
+  "verifiability": {
+    "tier": "self-attested",
+    "attester": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5",
+    "proof": "https://agentic.clawbots.org/.well-known/ai-tool/erc8257-manifest-auditor.json"
+  },
+  "owner": {
+    "name": "Axiom",
+    "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
+  },
+  "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
+  "manifestHash": "0x59d443faeeb628ffc1fd19b333289397bc7ff2533ef6f841ec7f428af8e6ca8c"
+}
