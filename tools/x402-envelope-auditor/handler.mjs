@@ -281,11 +281,13 @@ export async function handler({ input }) {
   const cheapestCompatible = compatibleRequirements[0] || null;
   const baseCompatible = compatibleRequirements.length > 0;
 
-  const withinBudget = typeof maxUsdc === "number" && Number.isFinite(maxUsdc)
+  const hasSpendCeiling = typeof maxUsdc === "number" && Number.isFinite(maxUsdc) && maxUsdc >= 0;
+  const withinBudget = hasSpendCeiling
     ? cheapestCompatible?.usdc != null && cheapestCompatible.usdc <= maxUsdc
     : null;
 
   const warnings = [];
+  if (!hasSpendCeiling) warnings.push("explicit finite maxUsdc spend ceiling is required before signing");
   if (requirements.length === 0) warnings.push("no payment requirements found");
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
@@ -312,7 +314,7 @@ export async function handler({ input }) {
   const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
   const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
   const resourceBindingSafe = resourceHosts.length === 1 && resourcePaths.length === 1 && requirements.every(r => r.resourceParseable && r.resourceProtocol === "https:");
-  if (baseCompatible && amountAliasesSafe && withinBudget !== false && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent && resourceBindingSafe) decision = "allow";
+  if (baseCompatible && amountAliasesSafe && hasSpendCeiling && withinBudget === true && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent && resourceBindingSafe) decision = "allow";
   else if (baseCompatible && timingSafe) decision = "review";
 
   // This tool is a pre-signing auditor. Make the boundary explicit in the
