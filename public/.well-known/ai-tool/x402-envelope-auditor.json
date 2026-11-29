@@ -47,6 +47,10 @@
         "format": "uri",
         "description": "Optional exact HTTPS resource URL the payment requirement must bind to before an allow decision."
       },
+      "expectedPayTo": {
+        "type": "string",
+        "description": "Optional exact recipient address the payment requirement must bind to before an allow decision."
+      },
       "maxUsdc": {
         "type": "number",
         "minimum": 0,
@@ -295,5 +299,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0xc84090d6298aafafe418e12e285a594fdcd15837800ea25fb146ac901b51dce5"
+  "manifestHash": "0xb3fa4bb4868870ba4d3f5bb8160eed013bebc972ebf37d8428091b562371029a"
 }

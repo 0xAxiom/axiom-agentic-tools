@@ -41,6 +41,10 @@ export const spec = {
         format: "uri",
         description: "Optional exact HTTPS resource URL the payment requirement must bind to before an allow decision.",
       },
+      expectedPayTo: {
+        type: "string",
+        description: "Optional exact recipient address the payment requirement must bind to before an allow decision.",
+      },
       maxUsdc: {
         type: "number",
         minimum: 0,

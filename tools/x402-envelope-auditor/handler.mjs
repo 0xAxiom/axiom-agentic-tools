@@ -245,7 +245,7 @@ function timingFor(requirements) {
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResource, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResource, expectedPayTo, maxUsdc } = input || {};
   const hasPaymentHeader = headerEntries(headers).some(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment"));
   if (envelope == null && !hasPaymentHeader) {
     throw new AgenticToolError("bad_input", "provide envelope or payment-required headers");
@@ -267,12 +267,14 @@ export async function handler({ input }) {
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedResourceNorm = normalizeExpectedResource(expectedResource);
+  const expectedPayToNorm = expectedPayTo == null || expectedPayTo === "" ? null : String(expectedPayTo).trim().toLowerCase();
   const compatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
     const schemeOk = String(r.scheme || "").toLowerCase() === "exact";
     const resourceOk = !expectedResourceNorm || normalizeExpectedResource(r.resource) === expectedResourceNorm;
-    return networkOk && assetOk && schemeOk && resourceOk && r.resourceParseable && r.resourceProtocol === "https:" && Boolean(r.resourceHost);
+    const payToOk = !expectedPayToNorm || String(r.payTo || "").trim().toLowerCase() === expectedPayToNorm;
+    return networkOk && assetOk && schemeOk && resourceOk && payToOk && r.resourceParseable && r.resourceProtocol === "https:" && Boolean(r.resourceHost);
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -297,6 +299,7 @@ export async function handler({ input }) {
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (expectedResourceNorm && !requirements.some(r => normalizeExpectedResource(r.resource) === expectedResourceNorm)) warnings.push("no requirement matches expectedResource");
+  if (expectedPayToNorm && !requirements.some(r => String(r.payTo || "").trim().toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (requirements.some(r => !r.resourceParseable)) warnings.push("one or more requirements have an unparseable resource URL");
   if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");

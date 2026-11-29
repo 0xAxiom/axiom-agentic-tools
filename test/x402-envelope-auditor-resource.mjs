@@ -23,6 +23,21 @@ const exactResource = await handler({ input: {
 } });
 assert.equal(exactResource.decision, "allow");
 
+const exactRecipient = await handler({ input: {
+  envelope: base,
+  expectedPayTo: base.accepts[0].payTo,
+  maxUsdc: 0.05,
+} });
+assert.equal(exactRecipient.decision, "allow");
+
+const wrongRecipient = await handler({ input: {
+  envelope: base,
+  expectedPayTo: "0x0000000000000000000000000000000000000001",
+  maxUsdc: 0.05,
+} });
+assert.notEqual(wrongRecipient.decision, "allow");
+assert.match(wrongRecipient.warnings.join(" | "), /expectedPayTo/);
+
 const wrongResource = await handler({ input: {
   envelope: base,
   expectedResource: "https://agentic.clawbots.org/api/agentic/tools/other-tool",
