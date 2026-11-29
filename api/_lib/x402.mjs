@@ -150,6 +150,31 @@ export function validatePaymentConfig({ scheme = "exact", network = NETWORK, pay
   return { ok: true, reason: null, scheme, network: normalizedNetwork, payTo: payToString };
 }
 
+export function validatePaymentRequirements(requirements = {}) {
+  const scheme = requirements.scheme;
+  const network = normalizeNetwork(requirements.network);
+  if (!isSupportedPaymentPair(scheme, network)) {
+    return { ok: false, reason: "unsupported_payment_pair", scheme, network };
+  }
+  if (typeof requirements.amount !== "string" || !/^[1-9][0-9]*$/.test(requirements.amount)) {
+    return { ok: false, reason: "invalid_amount", scheme, network };
+  }
+  if (typeof requirements.asset !== "string" || requirements.asset.toLowerCase() !== USDC_BASE_ADDR.toLowerCase()) {
+    return { ok: false, reason: "unsupported_asset", scheme, network };
+  }
+  const recipient = validatePaymentConfig({ scheme, network, payTo: requirements.payTo });
+  if (!recipient.ok) return recipient;
+  return {
+    ok: true,
+    reason: null,
+    scheme,
+    network,
+    amount: requirements.amount,
+    asset: requirements.asset,
+    payTo: recipient.payTo,
+  };
+}
+
 /**
  * Convert dollars (e.g. "0.10") to USDC atomic units (6 decimals).
  * Always returns a string to avoid JSON-number precision loss.
@@ -444,6 +469,8 @@ async function getFacilitator() {
  * @returns {Promise<{ isValid: boolean, payer?: string, reason?: string, extensionResponses?: string|null }>}
  */
 export async function verifyPayment(paymentRequirements, paymentPayloadB64) {
+  const requirements = validatePaymentRequirements(paymentRequirements);
+  if (!requirements.ok) return { isValid: false, reason: requirements.reason };
   const paymentPayload = decodePaymentPayload(paymentPayloadB64);
   if (!paymentPayload) {
     return { isValid: false, reason: "could not decode paymentPayload (bad X-PAYMENT)" };
@@ -468,6 +495,8 @@ export async function verifyPayment(paymentRequirements, paymentPayloadB64) {
  * @returns {Promise<{ success: boolean, transaction?: string, payer?: string, network?: string, reason?: string, extensionResponses?: string|null }>}
  */
 export async function settlePayment(paymentRequirements, paymentPayloadB64) {
+  const requirements = validatePaymentRequirements(paymentRequirements);
+  if (!requirements.ok) return { success: false, reason: requirements.reason };
   const paymentPayload = decodePaymentPayload(paymentPayloadB64);
   if (!paymentPayload) {
     return { success: false, reason: "could not decode paymentPayload" };
@@ -529,6 +558,7 @@ export default {
   DEFAULT_PAY_TO,
   SUPPORTED_PAYMENT_PAIRS,
   isSupportedPaymentPair,
+  validatePaymentRequirements,
   isCdpFacilitator,
   validateFacilitatorConfig,
   dollarsToAtomicUSDC,

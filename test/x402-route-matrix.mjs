@@ -14,6 +14,9 @@ import {
   normalizeNetwork,
   validateFacilitatorConfig,
   validatePaymentConfig,
+  validatePaymentRequirements,
+  verifyPayment,
+  settlePayment,
 } from "../api/_lib/x402.mjs";
 import { list as registryList } from "../api/_lib/registry.mjs";
 
@@ -50,6 +53,34 @@ const zeroRecipient = validatePaymentConfig({ payTo: "0x000000000000000000000000
 assert(!zeroRecipient.ok && zeroRecipient.reason === "zero_payTo", "zero payTo must fail closed");
 const invalidPair = validatePaymentConfig({ scheme: "upto", network: "eip155:8453", payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75" });
 assert(!invalidPair.ok && invalidPair.reason === "unsupported_payment_pair", "unsupported scheme/network pairs must fail closed");
+const validRequirements = validatePaymentRequirements({
+  scheme: "exact",
+  network: "eip155:8453",
+  amount: "10000",
+  asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+});
+assert(validRequirements.ok, "explicit amount, recipient, asset, and supported pair must pass");
+const missingAmount = validatePaymentRequirements({
+  scheme: "exact",
+  network: "eip155:8453",
+  asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+});
+assert(!missingAmount.ok && missingAmount.reason === "invalid_amount", "missing amount must fail closed");
+const wrongAsset = validatePaymentRequirements({
+  scheme: "exact",
+  network: "eip155:8453",
+  amount: "10000",
+  asset: "0x0000000000000000000000000000000000000001",
+  payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+});
+assert(!wrongAsset.ok && wrongAsset.reason === "unsupported_asset", "unexpected asset must fail closed");
+const invalidRequirements = { ...validRequirements, amount: undefined };
+const verifyRejected = await verifyPayment(invalidRequirements, "not-base64");
+assert(!verifyRejected.isValid && verifyRejected.reason === "invalid_amount", "verify must reject invalid requirements before facilitator work");
+const settleRejected = await settlePayment(invalidRequirements, "not-base64");
+assert(!settleRejected.success && settleRejected.reason === "invalid_amount", "settle must reject invalid requirements before facilitator work");
 
 if (failures.length) {
   process.stderr.write(`x402 route matrix failed (${failures.length}):\n${failures.map(f => `- ${f}`).join("\n")}\n`);
