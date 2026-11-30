@@ -38,6 +38,11 @@ const wrongRecipient = await handler({ input: {
 assert.notEqual(wrongRecipient.decision, "allow");
 assert.match(wrongRecipient.warnings.join(" | "), /expectedPayTo/);
 
+await assert.rejects(
+  () => handler({ input: { envelope: base, expectedPayTo: "not-an-address" } }),
+  error => error?.code === "bad_input",
+);
+
 const wrongResource = await handler({ input: {
   envelope: base,
   expectedResource: "https://agentic.clawbots.org/api/agentic/tools/other-tool",

@@ -153,6 +153,15 @@ function normalizeExpectedResource(value) {
   try { return new URL(String(value)).toString(); } catch { return String(value).trim(); }
 }
 
+function normalizeExpectedPayTo(value) {
+  if (value == null || value === "") return null;
+  const normalized = String(value).trim().toLowerCase();
+  if (!/^0x[a-f0-9]{40}$/.test(normalized)) {
+    throw new AgenticToolError("bad_input", "expectedPayTo must be a 0x-prefixed EVM address");
+  }
+  return normalized;
+}
+
 function resourceBinding(value) {
   if (value == null || value === "") {
     return { url: null, host: null, protocol: null, path: null, parseable: false };
@@ -267,7 +276,7 @@ export async function handler({ input }) {
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedResourceNorm = normalizeExpectedResource(expectedResource);
-  const expectedPayToNorm = expectedPayTo == null || expectedPayTo === "" ? null : String(expectedPayTo).trim().toLowerCase();
+  const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
   const compatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
