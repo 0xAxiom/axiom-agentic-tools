@@ -47,6 +47,19 @@
         "format": "uri",
         "description": "Optional exact HTTPS resource URL the payment requirement must bind to before an allow decision."
       },
+      "expectedResourceMethod": {
+        "type": "string",
+        "enum": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE",
+          "HEAD",
+          "OPTIONS"
+        ],
+        "description": "Optional HTTP method the payment requirement must bind to before an allow decision."
+      },
       "expectedPayTo": {
         "type": "string",
         "description": "Optional exact recipient address the payment requirement must bind to before an allow decision."
@@ -151,7 +164,9 @@
         "required": [
           "hosts",
           "paths",
-          "consistent"
+          "methods",
+          "consistent",
+          "methodConsistent"
         ],
         "properties": {
           "hosts": {
@@ -166,7 +181,16 @@
               "type": "string"
             }
           },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "consistent": {
+            "type": "boolean"
+          },
+          "methodConsistent": {
             "type": "boolean"
           }
         }
@@ -299,5 +323,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0xb3fa4bb4868870ba4d3f5bb8160eed013bebc972ebf37d8428091b562371029a"
+  "manifestHash": "0x3624e8e1779e4f6c1de2d09131f3404af9d323a3ae7d2ed4beb87ecbe8912859"
 }

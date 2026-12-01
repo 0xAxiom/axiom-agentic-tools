@@ -153,6 +153,15 @@ function normalizeExpectedResource(value) {
   try { return new URL(String(value)).toString(); } catch { return String(value).trim(); }
 }
 
+function normalizeExpectedResourceMethod(value) {
+  if (value == null || value === "") return null;
+  const normalized = String(value).trim().toUpperCase();
+  if (!["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(normalized)) {
+    throw new AgenticToolError("bad_input", "expectedResourceMethod must be a standard HTTP method");
+  }
+  return normalized;
+}
+
 function normalizeExpectedPayTo(value) {
   if (value == null || value === "") return null;
   const normalized = String(value).trim().toLowerCase();
@@ -206,6 +215,7 @@ function normalizeRequirement(req) {
     resourceProtocol: resource.protocol,
     resourcePath: resource.path,
     resourceParseable: resource.parseable,
+    method: req.method ?? req.httpMethod ?? req.requestMethod ?? null,
     description: req.description ?? null,
     rawKeys: Object.keys(req).sort(),
   };
@@ -254,7 +264,7 @@ function timingFor(requirements) {
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResource, expectedPayTo, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResource, expectedResourceMethod, expectedPayTo, maxUsdc } = input || {};
   const hasPaymentHeader = headerEntries(headers).some(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment"));
   if (envelope == null && !hasPaymentHeader) {
     throw new AgenticToolError("bad_input", "provide envelope or payment-required headers");
@@ -270,20 +280,23 @@ export async function handler({ input }) {
   const payTo = unique(requirements.map(r => r.payTo));
   const resourceHosts = unique(requirements.map(r => r.resourceHost));
   const resourcePaths = unique(requirements.map(r => r.resourcePath));
+  const resourceMethods = unique(requirements.map(r => r.method == null ? null : String(r.method).toUpperCase()));
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
   const expectedResourceNorm = normalizeExpectedResource(expectedResource);
+  const expectedResourceMethodNorm = normalizeExpectedResourceMethod(expectedResourceMethod);
   const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
   const compatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
     const schemeOk = String(r.scheme || "").toLowerCase() === "exact";
     const resourceOk = !expectedResourceNorm || normalizeExpectedResource(r.resource) === expectedResourceNorm;
+    const methodOk = !expectedResourceMethodNorm || String(r.method || "").toUpperCase() === expectedResourceMethodNorm;
     const payToOk = !expectedPayToNorm || String(r.payTo || "").trim().toLowerCase() === expectedPayToNorm;
-    return networkOk && assetOk && schemeOk && resourceOk && payToOk && r.resourceParseable && r.resourceProtocol === "https:" && Boolean(r.resourceHost);
+    return networkOk && assetOk && schemeOk && resourceOk && methodOk && payToOk && r.resourceParseable && r.resourceProtocol === "https:" && Boolean(r.resourceHost);
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -308,6 +321,7 @@ export async function handler({ input }) {
   if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (expectedResourceNorm && !requirements.some(r => normalizeExpectedResource(r.resource) === expectedResourceNorm)) warnings.push("no requirement matches expectedResource");
+  if (expectedResourceMethodNorm && !requirements.some(r => String(r.method || "").toUpperCase() === expectedResourceMethodNorm)) warnings.push("no requirement matches expectedResourceMethod");
   if (expectedPayToNorm && !requirements.some(r => String(r.payTo || "").trim().toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (requirements.some(r => !r.resourceParseable)) warnings.push("one or more requirements have an unparseable resource URL");
@@ -315,6 +329,8 @@ export async function handler({ input }) {
   if (requirements.some(r => r.resourceProtocol !== "https:")) warnings.push("one or more resource bindings are not HTTPS");
   if (resourceHosts.length > 1) warnings.push("multiple resource hosts were present");
   if (resourcePaths.length > 1) warnings.push("multiple resource paths were present");
+  if (resourceMethods.length > 1) warnings.push("multiple resource methods were present");
+  if (expectedResourceMethodNorm && requirements.some(r => !r.method || String(r.method).toUpperCase() !== expectedResourceMethodNorm)) warnings.push("one or more requirements are not bound to expectedResourceMethod");
   if (timing.expiredCount > 0) warnings.push("one or more requirements are expired");
   if (timing.notYetValidCount > 0) warnings.push("one or more requirements are not valid yet");
   if (timing.invalidWindowCount > 0) warnings.push("one or more requirements have an invalid timing window");
@@ -326,7 +342,10 @@ export async function handler({ input }) {
   const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
   const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
   const resourceBindingSafe = resourceHosts.length === 1 && resourcePaths.length === 1 && requirements.every(r => r.resourceParseable && r.resourceProtocol === "https:");
-  if (baseCompatible && amountAliasesSafe && hasSpendCeiling && withinBudget === true && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent && resourceBindingSafe) decision = "allow";
+  const methodBindingSafe = expectedResourceMethodNorm
+    ? resourceMethods.length === 1 && requirements.every(r => r.method != null) && resourceMethods[0] === expectedResourceMethodNorm
+    : resourceMethods.length <= 1;
+  if (baseCompatible && amountAliasesSafe && hasSpendCeiling && withinBudget === true && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent && resourceBindingSafe && methodBindingSafe) decision = "allow";
   else if (baseCompatible && timingSafe) decision = "review";
 
   // This tool is a pre-signing auditor. Make the boundary explicit in the
@@ -356,7 +375,9 @@ export async function handler({ input }) {
     resourceBinding: {
       hosts: resourceHosts,
       paths: resourcePaths,
+      methods: resourceMethods,
       consistent: resourceBindingSafe,
+      methodConsistent: methodBindingSafe,
     },
     timing,
     challengeConsistency: challenge,

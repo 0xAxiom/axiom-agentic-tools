@@ -41,6 +41,11 @@ export const spec = {
         format: "uri",
         description: "Optional exact HTTPS resource URL the payment requirement must bind to before an allow decision.",
       },
+      expectedResourceMethod: {
+        type: "string",
+        enum: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+        description: "Optional HTTP method the payment requirement must bind to before an allow decision.",
+      },
       expectedPayTo: {
         type: "string",
         description: "Optional exact recipient address the payment requirement must bind to before an allow decision.",
@@ -72,11 +77,13 @@ export const spec = {
       requirements: { type: "array", items: { type: "object" } },
       resourceBinding: {
         type: "object",
-        required: ["hosts", "paths", "consistent"],
+        required: ["hosts", "paths", "methods", "consistent", "methodConsistent"],
         properties: {
           hosts: { type: "array", items: { type: "string" } },
           paths: { type: "array", items: { type: "string" } },
+          methods: { type: "array", items: { type: "string" } },
           consistent: { type: "boolean" },
+          methodConsistent: { type: "boolean" },
         },
       },
       timing: {
@@ -145,6 +152,7 @@ export const spec = {
             payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
             maxAmountRequired: "10000",
             resource: "https://agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor",
+            method: "POST",
           }],
         },
         maxUsdc: 0.05,
@@ -165,7 +173,9 @@ export const spec = {
         resourceBinding: {
           hosts: ["agentic.clawbots.org"],
           paths: ["/api/agentic/tools/x402-envelope-auditor"],
+          methods: ["POST"],
           consistent: true,
+          methodConsistent: true,
         },
         warnings: [],
         evidence: {

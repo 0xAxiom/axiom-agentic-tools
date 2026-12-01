@@ -23,4 +23,30 @@ assert.equal(bounded.decision, "allow");
 assert.equal(bounded.withinBudget, true);
 assert.equal(bounded.evidence.mayInvokeSigner, true);
 
-console.log("x402-envelope-auditor spend-ceiling guard: pass");
+const boundToPost = await handler({
+  input: {
+    envelope: { accepts: [{ ...envelope.accepts[0], method: "POST" }] },
+    expectedResourceMethod: "POST",
+    maxUsdc: 0.02,
+  },
+});
+assert.equal(boundToPost.decision, "allow");
+assert.deepEqual(boundToPost.resourceBinding.methods, ["POST"]);
+assert.equal(boundToPost.resourceBinding.methodConsistent, true);
+
+const methodDrift = await handler({
+  input: {
+    envelope: { accepts: [{ ...envelope.accepts[0], method: "GET" }] },
+    expectedResourceMethod: "POST",
+    maxUsdc: 0.02,
+  },
+});
+assert.notEqual(methodDrift.decision, "allow");
+assert.match(methodDrift.warnings.join(" | "), /expectedResourceMethod/);
+
+assert.rejects(
+  () => handler({ input: { envelope, expectedResourceMethod: "TRACE", maxUsdc: 0.02 } }),
+  /expectedResourceMethod must be a standard HTTP method/,
+);
+
+console.log("x402-envelope-auditor spend-ceiling and method-binding guards: pass");
