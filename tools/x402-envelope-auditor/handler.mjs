@@ -215,7 +215,7 @@ function normalizeRequirement(req) {
     resourceProtocol: resource.protocol,
     resourcePath: resource.path,
     resourceParseable: resource.parseable,
-    method: req.method ?? req.httpMethod ?? req.requestMethod ?? null,
+    method: req.method ?? req.httpMethod ?? req.requestMethod ?? req.extra?.method ?? req.extra?.httpMethod ?? null,
     description: req.description ?? null,
     rawKeys: Object.keys(req).sort(),
   };

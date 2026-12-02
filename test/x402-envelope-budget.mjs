@@ -34,6 +34,16 @@ assert.equal(boundToPost.decision, "allow");
 assert.deepEqual(boundToPost.resourceBinding.methods, ["POST"]);
 assert.equal(boundToPost.resourceBinding.methodConsistent, true);
 
+const methodAlias = await handler({
+  input: {
+    envelope: { accepts: [{ ...envelope.accepts[0], httpMethod: "POST" }] },
+    expectedResourceMethod: "POST",
+    maxUsdc: 0.02,
+  },
+});
+assert.equal(methodAlias.decision, "allow");
+assert.deepEqual(methodAlias.resourceBinding.methods, ["POST"]);
+
 const methodDrift = await handler({
   input: {
     envelope: { accepts: [{ ...envelope.accepts[0], method: "GET" }] },
