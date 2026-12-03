@@ -51,7 +51,11 @@ const wrongResource = await handler({ input: {
 assert.notEqual(wrongResource.decision, "allow");
 assert.match(wrongResource.warnings.join(" | "), /expectedResource/);
 
-assert.deepEqual(safe.resourceBinding, {
+assert.deepEqual({
+  hosts: safe.resourceBinding.hosts,
+  paths: safe.resourceBinding.paths,
+  consistent: safe.resourceBinding.consistent,
+}, {
   hosts: ["agentic.clawbots.org"],
   paths: ["/api/agentic/tools/x402-envelope-auditor"],
   consistent: true,

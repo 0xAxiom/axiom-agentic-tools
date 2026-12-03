@@ -63,5 +63,21 @@ assert.ok(verifyErc8257Manifest(validBytes, {
   expectedMetadataURI: "https://agentic.example/.well-known/ai-tool/nested/example.json",
   expectedCreatorAddress: valid.creatorAddress,
 }).errors.includes("metadata_uri_shape"));
+assert.ok(verifyErc8257Manifest(new TextEncoder().encode(JSON.stringify({
+  ...valid,
+  slug: "Example_tool",
+  manifestHash: manifestHash({ ...valid, slug: "Example_tool" }),
+})), {
+  expectedMetadataURI: valid.metadataURI,
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("slug_format"));
+assert.ok(verifyErc8257Manifest(new TextEncoder().encode(JSON.stringify({
+  ...valid,
+  slug: "-leading-hyphen",
+  manifestHash: manifestHash({ ...valid, slug: "-leading-hyphen" }),
+})), {
+  expectedMetadataURI: valid.metadataURI,
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("slug_format"));
 
 console.log("✓ ERC-8257 manifest verifier enforces URI, creator, byte, and hash bindings");

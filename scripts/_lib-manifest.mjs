@@ -10,6 +10,9 @@ import { buildCodeSamples, buildMcpClientConfig } from "../api/_lib/code-samples
 import canonicalize from "canonicalize";
 import { keccak256, toBytes } from "viem";
 
+const ERC8257_SLUG_PATTERN = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
+const ERC8257_SLUG_RE = new RegExp(`^${ERC8257_SLUG_PATTERN}$`);
+
 function baseUrl() {
   return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
 }
@@ -118,6 +121,7 @@ export function buildSingleToolManifest(spec) {
 
 export function buildErc8257ToolManifest(spec) {
   const base = baseUrl();
+  if (!ERC8257_SLUG_RE.test(spec.slug)) throw new Error("invalid ERC-8257 slug");
   const body = {
     schemaVersion: "erc-8257-tool-manifest/v1",
     slug: spec.slug,
@@ -182,13 +186,14 @@ export function verifyErc8257Manifest(bytes, { expectedMetadataURI, expectedCrea
         expected.protocol !== "https:" ||
         expected.search ||
         expected.hash ||
-        !/^\/\.well-known\/ai-tool\/[a-z0-9][a-z0-9._-]*\.json$/.test(expected.pathname)
+        !new RegExp(`^\\/.well-known\\/ai-tool\\/${ERC8257_SLUG_PATTERN}\\.json$`).test(expected.pathname)
       ) errors.push("metadata_uri_shape");
     } catch {
       errors.push("metadata_uri_shape");
     }
     if (doc.metadataURI !== expectedMetadataURI) errors.push("metadata_uri_mismatch");
   }
+  if (doc && !ERC8257_SLUG_RE.test(String(doc.slug || ""))) errors.push("slug_format");
   if (doc && expectedCreatorAddress !== undefined) {
     const creator = String(doc.creatorAddress || "");
     if (!/^0x[0-9a-f]{40}$/.test(creator)) errors.push("creator_address_format");
