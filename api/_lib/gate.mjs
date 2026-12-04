@@ -21,6 +21,7 @@
 import {
   buildPaymentRequirements,
   buildPaymentRequired,
+  validatePaymentPolicy,
   verifyPayment,
   settlePayment,
   encodeSettleResponse,
@@ -50,7 +51,14 @@ export async function checkAccess(req, opts = {}) {
     description: opts.description,
     maxTimeoutSeconds: opts.maxTimeoutSeconds,
     spec: opts.spec,
+    paymentPolicy: opts.paymentPolicy,
   };
+
+  const paymentPolicy = validatePaymentPolicy(safeOpts.paymentPolicy || {});
+  if (!paymentPolicy.ok) {
+    warn({ at: "gate.policy", reason: paymentPolicy.reason, scheme: paymentPolicy.scheme, network: paymentPolicy.network });
+    throw new Error(`x402 payment policy invalid: ${paymentPolicy.reason}`);
+  }
 
   const requirements = buildPaymentRequirements(req, safeOpts);
   // v2 header takes precedence; fall back to v1 for legacy clients.

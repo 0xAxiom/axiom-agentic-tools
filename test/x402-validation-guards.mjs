@@ -7,6 +7,7 @@ import {
   validatePaymentRequirements,
   verifyPayment,
 } from "../api/_lib/x402.mjs";
+import { checkAccess } from "../api/_lib/gate.mjs";
 
 const payTo = "0xef2cc7d15d3421629f93ffa39727f14179f31c75";
 const validRequirements = {
@@ -41,6 +42,20 @@ assert.equal(
   validatePaymentRequirements({ ...validRequirements, asset: "0x0000000000000000000000000000000000000001" }).reason,
   "unsupported_asset",
 );
+
+const policyRejected = await checkAccess(
+  { headers: {}, url: "/api/agentic/tools/policy-test" },
+  {
+    priceUsd: "0.01",
+    paymentPolicy: {
+      facilitatorUrl: "https://x402.org/facilitator",
+      network: "eip155:8453",
+      nodeEnv: "production",
+    },
+  },
+).then(() => null, error => error);
+assert(policyRejected instanceof Error);
+assert.match(policyRejected.message, /x402 payment policy invalid: production_public_facilitator/);
 
 // A supported Base exact requirement reaches both operation guards; malformed
 // payloads are rejected before any facilitator/network work is attempted.
