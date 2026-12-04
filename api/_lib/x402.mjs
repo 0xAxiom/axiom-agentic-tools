@@ -131,6 +131,40 @@ export function validateFacilitatorConfig({ facilitatorUrl = FACILITATOR_URL, no
 }
 
 /**
+ * Validate the route-level payment policy before advertising or handling a
+ * paid tool. Pair support and facilitator safety are one gate: a route must
+ * satisfy both, rather than checking either condition independently.
+ */
+export function validatePaymentPolicy({
+  scheme = "exact",
+  network = NETWORK,
+  facilitatorUrl = FACILITATOR_URL,
+  nodeEnv = process.env.NODE_ENV,
+} = {}) {
+  const normalizedNetwork = normalizeNetwork(network);
+  if (!isSupportedPaymentPair(scheme, normalizedNetwork)) {
+    return {
+      ok: false,
+      reason: "unsupported_payment_pair",
+      scheme,
+      network: normalizedNetwork,
+      facilitator: validateFacilitatorConfig({ facilitatorUrl, nodeEnv }),
+    };
+  }
+  const facilitator = validateFacilitatorConfig({ facilitatorUrl, nodeEnv });
+  if (!facilitator.ok) {
+    return {
+      ok: false,
+      reason: facilitator.reason,
+      scheme,
+      network: normalizedNetwork,
+      facilitator,
+    };
+  }
+  return { ok: true, reason: null, scheme, network: normalizedNetwork, facilitator };
+}
+
+/**
  * Validate the signing-bound payment configuration before an envelope is emitted.
  * A supported pair with a malformed payTo is still unsafe: clients could sign a
  * quote that cannot settle to the intended recipient.
@@ -561,6 +595,7 @@ export default {
   validatePaymentRequirements,
   isCdpFacilitator,
   validateFacilitatorConfig,
+  validatePaymentPolicy,
   dollarsToAtomicUSDC,
   buildPaymentRequirements,
   buildPaymentRequired,

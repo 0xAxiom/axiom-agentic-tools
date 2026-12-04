@@ -14,6 +14,7 @@ import {
   normalizeNetwork,
   validateFacilitatorConfig,
   validatePaymentConfig,
+  validatePaymentPolicy,
   validatePaymentRequirements,
   verifyPayment,
   settlePayment,
@@ -45,6 +46,27 @@ const defaultProduction = validateFacilitatorConfig({ facilitatorUrl: DEFAULT_FA
 assert(defaultProduction.ok, `default production facilitator rejected: ${defaultProduction.reason}`);
 const publicProduction = validateFacilitatorConfig({ facilitatorUrl: "https://x402.org/facilitator", nodeEnv: "production" });
 assert(!publicProduction.ok && publicProduction.reason === "production_public_facilitator", "public facilitator must fail closed in production");
+const validPolicy = validatePaymentPolicy({
+  scheme: "exact",
+  network: "base",
+  facilitatorUrl: DEFAULT_FACILITATOR_URL,
+  nodeEnv: "production",
+});
+assert(validPolicy.ok && validPolicy.network === "eip155:8453", "supported pair plus safe facilitator must pass the shared payment policy gate");
+const unsafePolicy = validatePaymentPolicy({
+  scheme: "exact",
+  network: "eip155:8453",
+  facilitatorUrl: "https://x402.org/facilitator",
+  nodeEnv: "production",
+});
+assert(!unsafePolicy.ok && unsafePolicy.reason === "production_public_facilitator", "unsafe production facilitator must fail the shared payment policy gate");
+const unsupportedPolicy = validatePaymentPolicy({
+  scheme: "upto",
+  network: "eip155:8453",
+  facilitatorUrl: DEFAULT_FACILITATOR_URL,
+  nodeEnv: "production",
+});
+assert(!unsupportedPolicy.ok && unsupportedPolicy.reason === "unsupported_payment_pair", "unsupported scheme/network pair must fail the shared payment policy gate");
 const validPayment = validatePaymentConfig({ payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75", network: "base" });
 assert(validPayment.ok && validPayment.network === "eip155:8453", "Base alias must normalize to the supported v2 network");
 const invalidRecipient = validatePaymentConfig({ payTo: "0xdeadbeef", network: "eip155:8453" });
