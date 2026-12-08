@@ -77,11 +77,12 @@ export const spec = {
       requirements: { type: "array", items: { type: "object" } },
       resourceBinding: {
         type: "object",
-        required: ["hosts", "paths", "methods", "consistent", "methodConsistent"],
+        required: ["hosts", "paths", "methods", "credentials", "consistent", "methodConsistent"],
         properties: {
           hosts: { type: "array", items: { type: "string" } },
           paths: { type: "array", items: { type: "string" } },
           methods: { type: "array", items: { type: "string" } },
+          credentials: { type: "boolean" },
           consistent: { type: "boolean" },
           methodConsistent: { type: "boolean" },
         },

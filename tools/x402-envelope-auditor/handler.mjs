@@ -182,10 +182,11 @@ function resourceBinding(value) {
       host: url.hostname.toLowerCase(),
       protocol: url.protocol.toLowerCase(),
       path: `${url.pathname || "/"}${url.search || ""}`,
+      credentials: Boolean(url.username || url.password),
       parseable: true,
     };
   } catch {
-    return { url: String(value), host: null, protocol: null, path: null, parseable: false };
+    return { url: String(value), host: null, protocol: null, path: null, credentials: false, parseable: false };
   }
 }
 
@@ -214,6 +215,7 @@ function normalizeRequirement(req) {
     resourceHost: resource.host,
     resourceProtocol: resource.protocol,
     resourcePath: resource.path,
+    resourceCredentials: resource.credentials,
     resourceParseable: resource.parseable,
     method: req.method ?? req.httpMethod ?? req.requestMethod ?? req.extra?.method ?? req.extra?.httpMethod ?? null,
     description: req.description ?? null,
@@ -296,7 +298,7 @@ export async function handler({ input }) {
     const resourceOk = !expectedResourceNorm || normalizeExpectedResource(r.resource) === expectedResourceNorm;
     const methodOk = !expectedResourceMethodNorm || String(r.method || "").toUpperCase() === expectedResourceMethodNorm;
     const payToOk = !expectedPayToNorm || String(r.payTo || "").trim().toLowerCase() === expectedPayToNorm;
-    return networkOk && assetOk && schemeOk && resourceOk && methodOk && payToOk && r.resourceParseable && r.resourceProtocol === "https:" && Boolean(r.resourceHost);
+    return networkOk && assetOk && schemeOk && resourceOk && methodOk && payToOk && r.resourceParseable && r.resourceProtocol === "https:" && !r.resourceCredentials && Boolean(r.resourceHost);
   }).sort((a, b) => {
     const aPrice = a.usdc == null ? Number.POSITIVE_INFINITY : a.usdc;
     const bPrice = b.usdc == null ? Number.POSITIVE_INFINITY : b.usdc;
@@ -326,6 +328,7 @@ export async function handler({ input }) {
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (requirements.some(r => !r.resourceParseable)) warnings.push("one or more requirements have an unparseable resource URL");
   if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
+  if (requirements.some(r => r.resourceCredentials)) warnings.push("one or more resource bindings contain URL credentials; do not sign payment for userinfo-bearing resources");
   if (requirements.some(r => r.resourceProtocol !== "https:")) warnings.push("one or more resource bindings are not HTTPS");
   if (resourceHosts.length > 1) warnings.push("multiple resource hosts were present");
   if (resourcePaths.length > 1) warnings.push("multiple resource paths were present");
@@ -341,7 +344,7 @@ export async function handler({ input }) {
   let decision = "deny";
   const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
   const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
-  const resourceBindingSafe = resourceHosts.length === 1 && resourcePaths.length === 1 && requirements.every(r => r.resourceParseable && r.resourceProtocol === "https:");
+  const resourceBindingSafe = resourceHosts.length === 1 && resourcePaths.length === 1 && requirements.every(r => r.resourceParseable && r.resourceProtocol === "https:" && !r.resourceCredentials);
   const methodBindingSafe = expectedResourceMethodNorm
     ? resourceMethods.length === 1 && requirements.every(r => r.method != null) && resourceMethods[0] === expectedResourceMethodNorm
     : resourceMethods.length <= 1;
@@ -376,6 +379,7 @@ export async function handler({ input }) {
       hosts: resourceHosts,
       paths: resourcePaths,
       methods: resourceMethods,
+      credentials: requirements.some(r => r.resourceCredentials),
       consistent: resourceBindingSafe,
       methodConsistent: methodBindingSafe,
     },

@@ -165,6 +165,7 @@
           "hosts",
           "paths",
           "methods",
+          "credentials",
           "consistent",
           "methodConsistent"
         ],
@@ -186,6 +187,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "credentials": {
+            "type": "boolean"
           },
           "consistent": {
             "type": "boolean"
@@ -323,5 +327,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x3624e8e1779e4f6c1de2d09131f3404af9d323a3ae7d2ed4beb87ecbe8912859"
+  "manifestHash": "0x60b67796e9ed7a45a30de8a7f56e6ba85d42e694e0f34cf50c59619d8f6121f0"
 }

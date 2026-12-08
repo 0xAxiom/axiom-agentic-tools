@@ -82,4 +82,12 @@ const httpResource = await handler({ input: {
 assert.notEqual(httpResource.decision, "allow");
 assert.match(httpResource.warnings.join(" | "), /not HTTPS/);
 
+const credentialedResource = await handler({ input: {
+  envelope: { ...base, accepts: [{ ...base.accepts[0], resource: "https://user:pass@agentic.clawbots.org/api/agentic/tools/x402-envelope-auditor" }] },
+  maxUsdc: 0.05,
+} });
+assert.notEqual(credentialedResource.decision, "allow");
+assert.equal(credentialedResource.resourceBinding.credentials, true);
+assert.match(credentialedResource.warnings.join(" | "), /userinfo-bearing resources/);
+
 console.log("x402-envelope-auditor resource binding guard: pass");
