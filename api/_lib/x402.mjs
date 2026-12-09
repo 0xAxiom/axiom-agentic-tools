@@ -562,9 +562,15 @@ export function normalizeSettlementResult(result = {}) {
     && typeof transaction === "string"
     && transaction.length > 0
     && hasCaip2Network;
+  const paymentFlow = pending
+    ? "settlement_pending"
+    : result.success === true
+      ? "settled"
+      : reason || result.status || "failed";
   return {
     success: result.success === true,
     pending,
+    paymentFlow,
     transaction,
     payer: result.payer || null,
     network,
