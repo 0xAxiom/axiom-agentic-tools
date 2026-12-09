@@ -25,6 +25,21 @@ assert.equal(pending.pending, true);
 assert.equal(pending.transaction, "0xpending");
 assert.equal(pending.network, "eip155:8453");
 
+const pendingWithoutTransaction = normalizeSettlementResult({
+  success: false,
+  errorReason: "settlement_pending",
+  network: "eip155:8453",
+});
+assert.equal(pendingWithoutTransaction.pending, false);
+
+const pendingWithoutCaip2Network = normalizeSettlementResult({
+  success: false,
+  errorReason: "settlement_pending",
+  txHash: "0xpending",
+  network: "base",
+});
+assert.equal(pendingWithoutCaip2Network.pending, false);
+
 const rejected = normalizeSettlementResult({ success: false, errorReason: "invalid_payment" });
 assert.equal(rejected.pending, false);
 assert.equal(rejected.transaction, null);

@@ -551,15 +551,23 @@ export async function settlePayment(paymentRequirements, paymentPayloadB64) {
  */
 export function normalizeSettlementResult(result = {}) {
   const reason = result.errorReason || result.reason || null;
-  const pending = result.pending === true
+  const transaction = result.transaction || result.txHash || null;
+  const network = result.network || NETWORK;
+  const pendingSignal = result.pending === true
     || result.status === "settlement_pending"
     || reason === "settlement_pending";
+  const hasCaip2Network = typeof network === "string"
+    && /^[a-z0-9-]{3,8}:[a-zA-Z0-9-]{1,32}$/.test(network);
+  const pending = pendingSignal
+    && typeof transaction === "string"
+    && transaction.length > 0
+    && hasCaip2Network;
   return {
     success: result.success === true,
     pending,
-    transaction: result.transaction || result.txHash || null,
+    transaction,
     payer: result.payer || null,
-    network: result.network || NETWORK,
+    network,
     reason,
     extensionResponses: result.extensionResponses || null,
   };
