@@ -266,7 +266,7 @@ function timingFor(requirements) {
 }
 
 export async function handler({ input }) {
-  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedResource, expectedResourceMethod, expectedPayTo, maxUsdc } = input || {};
+  const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedScheme = "exact", expectedResource, expectedResourceMethod, expectedPayTo, maxUsdc } = input || {};
   const hasPaymentHeader = headerEntries(headers).some(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment"));
   if (envelope == null && !hasPaymentHeader) {
     throw new AgenticToolError("bad_input", "provide envelope or payment-required headers");
@@ -288,13 +288,14 @@ export async function handler({ input }) {
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
   const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
+  const expectedSchemeNorm = String(expectedScheme || "exact").trim().toLowerCase();
   const expectedResourceNorm = normalizeExpectedResource(expectedResource);
   const expectedResourceMethodNorm = normalizeExpectedResourceMethod(expectedResourceMethod);
   const expectedPayToNorm = normalizeExpectedPayTo(expectedPayTo);
   const compatibleRequirements = requirements.filter(r => {
     const networkOk = String(r.network || "").toLowerCase() === expectedNetworkNorm || BASE_NETWORK_ALIASES.has(String(r.network || "").toLowerCase());
     const assetOk = Boolean(r.asset) && String(r.asset).toLowerCase() === expectedAssetNorm;
-    const schemeOk = String(r.scheme || "").toLowerCase() === "exact";
+    const schemeOk = String(r.scheme || "").toLowerCase() === expectedSchemeNorm;
     const resourceOk = !expectedResourceNorm || normalizeExpectedResource(r.resource) === expectedResourceNorm;
     const methodOk = !expectedResourceMethodNorm || String(r.method || "").toUpperCase() === expectedResourceMethodNorm;
     const payToOk = !expectedPayToNorm || String(r.payTo || "").trim().toLowerCase() === expectedPayToNorm;
@@ -318,9 +319,9 @@ export async function handler({ input }) {
   if (requirements.some(r => !r.maxAmountRequired)) warnings.push("one or more requirements have no maxAmountRequired");
   if (requirements.some(r => r.usdc == null)) warnings.push("one or more requirements could not be converted from atomic USDC");
   if (requirements.some(r => r.amountAliasMismatch)) warnings.push("one or more requirements disagree on amount and maxAmountRequired");
-  if (requirements.some(r => String(r.scheme || "").toLowerCase() !== "exact")) warnings.push("one or more payment requirements use an unsupported scheme; only exact x402 requirements are safe before signing");
+  if (requirements.some(r => String(r.scheme || "").toLowerCase() !== expectedSchemeNorm)) warnings.push(`one or more payment requirements do not match expectedScheme=${expectedSchemeNorm}`);
   if (requirements.some(r => !r.asset)) warnings.push("one or more requirements omit payment asset");
-  if (!baseCompatible) warnings.push("no requirement matches expected Base USDC exact scheme");
+  if (!baseCompatible) warnings.push(`no requirement matches expected network, asset, scheme=${expectedSchemeNorm}, resource, method, and recipient bindings`);
   if (withinBudget === false) warnings.push("cheapest requirement exceeds maxUsdc budget");
   if (expectedResourceNorm && !requirements.some(r => normalizeExpectedResource(r.resource) === expectedResourceNorm)) warnings.push("no requirement matches expectedResource");
   if (expectedResourceMethodNorm && !requirements.some(r => String(r.method || "").toUpperCase() === expectedResourceMethodNorm)) warnings.push("no requirement matches expectedResourceMethod");

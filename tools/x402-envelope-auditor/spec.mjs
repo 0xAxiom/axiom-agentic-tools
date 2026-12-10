@@ -36,6 +36,11 @@ export const spec = {
         default: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         description: "Expected USDC asset address on Base.",
       },
+      expectedScheme: {
+        type: "string",
+        default: "exact",
+        description: "Expected x402 payment scheme. Defaults to exact.",
+      },
       expectedResource: {
         type: "string",
         format: "uri",

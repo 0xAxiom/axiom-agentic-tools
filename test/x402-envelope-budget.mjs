@@ -59,4 +59,15 @@ assert.rejects(
   /expectedResourceMethod must be a standard HTTP method/,
 );
 
-console.log("x402-envelope-auditor spend-ceiling and method-binding guards: pass");
+const wrongScheme = await handler({
+  input: { envelope: { accepts: [{ ...envelope.accepts[0], scheme: "upto" }] }, maxUsdc: 0.02 },
+});
+assert.notEqual(wrongScheme.decision, "allow");
+assert.match(wrongScheme.warnings.join(" | "), /expectedScheme=exact/);
+
+const explicitScheme = await handler({
+  input: { envelope: { accepts: [{ ...envelope.accepts[0], scheme: "upto" }] }, expectedScheme: "upto", maxUsdc: 0.02 },
+});
+assert.equal(explicitScheme.decision, "allow");
+
+console.log("x402-envelope-auditor spend-ceiling, method-binding, and scheme-binding guards: pass");

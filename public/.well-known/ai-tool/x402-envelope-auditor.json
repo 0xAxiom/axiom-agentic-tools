@@ -42,6 +42,11 @@
         "default": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
         "description": "Expected USDC asset address on Base."
       },
+      "expectedScheme": {
+        "type": "string",
+        "default": "exact",
+        "description": "Expected x402 payment scheme. Defaults to exact."
+      },
       "expectedResource": {
         "type": "string",
         "format": "uri",
@@ -327,5 +332,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x60b67796e9ed7a45a30de8a7f56e6ba85d42e694e0f34cf50c59619d8f6121f0"
+  "manifestHash": "0x169fac7e8f0cad6b68d6baf8ffac099a22e111729ce47aa80d23cc9ced1be536"
 }
