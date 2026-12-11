@@ -23,6 +23,37 @@ function parseMaybeJson(value) {
   return trimmed;
 }
 
+function normalizePaymentFlow(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "unknown";
+  const reason = payload.errorReason ?? payload.reason ?? payload.error ?? null;
+  const status = payload.status ?? null;
+  const transaction = payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null;
+  const network = payload.network ?? null;
+  const pending = payload.pending === true || status === "settlement_pending" || reason === "settlement_pending";
+  const hasCaip2Network = typeof network === "string" && /^[a-z0-9-]{3,8}:[a-zA-Z0-9-]{1,32}$/.test(network);
+  if (pending && typeof transaction === "string" && transaction.length > 0 && hasCaip2Network) return "settlement_pending";
+  if (payload.success === true || status === "settled") return "settled";
+  if (reason || status || payload.success === false) return "failed";
+  return "unknown";
+}
+
+function settlementEvidence(headers) {
+  const row = headerEntries(headers).find(([name]) => name === "payment-response" || name === "x-payment-response");
+  if (!row) return { present: false, parseable: false, paymentFlow: "unknown", transaction: null, network: null, reason: null };
+  const payload = parseMaybeJson(row[1]);
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { present: true, parseable: false, paymentFlow: "unknown", transaction: null, network: null, reason: null };
+  }
+  return {
+    present: true,
+    parseable: true,
+    paymentFlow: normalizePaymentFlow(payload),
+    transaction: payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null,
+    network: payload.network ?? null,
+    reason: payload.errorReason ?? payload.reason ?? payload.error ?? null,
+  };
+}
+
 function headerEntries(headers) {
   if (!headers || typeof headers !== "object" || Array.isArray(headers)) return [];
   return Object.entries(headers).map(([k, v]) => [String(k).toLowerCase(), Array.isArray(v) ? v.join(",") : String(v)]);
@@ -274,6 +305,7 @@ export async function handler({ input }) {
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
   const challenge = challengeConsistency(headers, parsedEnvelope);
+  const settlement = settlementEvidence(headers);
   const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
   const timing = timingFor(firstRequirementArray(candidates));
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
@@ -391,6 +423,7 @@ export async function handler({ input }) {
       sources,
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
+      settlement,
       ...signerEvidence,
     },
   };

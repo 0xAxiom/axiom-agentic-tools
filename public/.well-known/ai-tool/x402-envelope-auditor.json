@@ -295,6 +295,44 @@
           "noSignerCalledOnDenyOrReview"
         ],
         "properties": {
+          "settlement": {
+            "type": "object",
+            "properties": {
+              "present": {
+                "type": "boolean"
+              },
+              "parseable": {
+                "type": "boolean"
+              },
+              "paymentFlow": {
+                "type": "string",
+                "enum": [
+                  "settled",
+                  "settlement_pending",
+                  "failed",
+                  "unknown"
+                ]
+              },
+              "transaction": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "network": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
           "signerCalled": {
             "type": "boolean",
             "const": false
@@ -332,5 +370,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x169fac7e8f0cad6b68d6baf8ffac099a22e111729ce47aa80d23cc9ced1be536"
+  "manifestHash": "0x8550d63d63d5050185d3e9287795e829b9502b75595b938fe4240c78a3a264d1"
 }

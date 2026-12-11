@@ -120,6 +120,17 @@ export const spec = {
         type: "object",
         required: ["signerCalled", "paymentSubmitted", "beforeSigningVerdict", "mayInvokeSigner", "noSignerCalledOnDenyOrReview"],
         properties: {
+          settlement: {
+            type: "object",
+            properties: {
+              present: { type: "boolean" },
+              parseable: { type: "boolean" },
+              paymentFlow: { type: "string", enum: ["settled", "settlement_pending", "failed", "unknown"] },
+              transaction: { type: ["string", "null"] },
+              network: { type: ["string", "null"] },
+              reason: { type: ["string", "null"] },
+            },
+          },
           signerCalled: { type: "boolean", const: false },
           paymentSubmitted: { type: "boolean", const: false },
           beforeSigningVerdict: { type: "string", enum: ["allow", "review", "deny"] },
@@ -188,6 +199,7 @@ export const spec = {
           sources: ["envelope.accepts"],
           headerNames: [],
           parsedJson: true,
+          settlement: { present: false, parseable: false, paymentFlow: "unknown", transaction: null, network: null, reason: null },
           signerCalled: false,
           paymentSubmitted: false,
           beforeSigningVerdict: "allow",
