@@ -24,8 +24,14 @@ const pending = await handler({ input: { envelope, maxUsdc: 0.05, headers: {
 } } });
 assert.equal(pending.evidence.settlement.paymentFlow, "settlement_pending");
 
+const pendingBaseAlias = await handler({ input: { envelope, maxUsdc: 0.05, headers: {
+  "payment-response": encode({ status: "settlement_pending", transaction: "0xpending-base", network: "base" }),
+} } });
+assert.equal(pendingBaseAlias.evidence.settlement.paymentFlow, "settlement_pending");
+assert.equal(pendingBaseAlias.evidence.settlement.network, "eip155:8453");
+
 const invalidPending = await handler({ input: { envelope, maxUsdc: 0.05, headers: {
-  "payment-response": encode({ status: "settlement_pending", transaction: "0xpending", network: "base" }),
+  "payment-response": encode({ status: "settlement_pending", transaction: "0xpending-invalid", network: "ethereum" }),
 } } });
 assert.equal(invalidPending.evidence.settlement.paymentFlow, "failed");
 

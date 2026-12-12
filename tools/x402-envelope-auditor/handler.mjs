@@ -11,6 +11,15 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
 
+function normalizeNetwork(value) {
+  if (value == null || value === "") return null;
+  const normalized = String(value).trim().toLowerCase();
+  if (BASE_NETWORK_ALIASES.has(normalized)) return "eip155:8453";
+  if (/^0x[0-9a-f]+$/.test(normalized)) return `eip155:${Number.parseInt(normalized, 16)}`;
+  if (/^\d+$/.test(normalized)) return `eip155:${normalized}`;
+  return normalized;
+}
+
 function parseMaybeJson(value) {
   if (value == null || typeof value !== "string") return value ?? null;
   const trimmed = value.trim();
@@ -25,10 +34,10 @@ function parseMaybeJson(value) {
 
 function normalizePaymentFlow(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return "unknown";
-  const reason = payload.errorReason ?? payload.reason ?? payload.error ?? null;
-  const status = payload.status ?? null;
-  const transaction = payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null;
-  const network = payload.network ?? null;
+  const reason = payload.errorReason ?? payload.reason ?? payload.error ?? payload.settlement?.errorReason ?? payload.settlement?.reason ?? payload.settlement?.error ?? null;
+  const status = payload.status ?? payload.settlement?.status ?? null;
+  const transaction = payload.transaction ?? payload.txHash ?? payload.tx_hash ?? payload.settlement?.transaction ?? payload.settlement?.txHash ?? payload.settlement?.tx_hash ?? null;
+  const network = normalizeNetwork(payload.network ?? payload.settlement?.network);
   const pending = payload.pending === true || status === "settlement_pending" || reason === "settlement_pending";
   const hasCaip2Network = typeof network === "string" && /^[a-z0-9-]{3,8}:[a-zA-Z0-9-]{1,32}$/.test(network);
   if (pending && typeof transaction === "string" && transaction.length > 0 && hasCaip2Network) return "settlement_pending";
@@ -49,7 +58,7 @@ function settlementEvidence(headers) {
     parseable: true,
     paymentFlow: normalizePaymentFlow(payload),
     transaction: payload.transaction ?? payload.txHash ?? payload.tx_hash ?? null,
-    network: payload.network ?? null,
+    network: normalizeNetwork(payload.network ?? payload.settlement?.network),
     reason: payload.errorReason ?? payload.reason ?? payload.error ?? null,
   };
 }
