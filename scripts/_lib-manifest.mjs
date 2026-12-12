@@ -7,7 +7,11 @@ import { AGENTIC_TOOL_DESCRIPTOR_VERSION } from "../api/_lib/descriptor.mjs";
 import { USDC_BASE_ADDR, DEFAULT_NETWORK, dollarsToAtomicUSDC, normalizeNetwork } from "../api/_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "../api/_lib/mcp.mjs";
 import { buildCodeSamples, buildMcpClientConfig } from "../api/_lib/code-samples.mjs";
-import { createHash } from "node:crypto";
+import canonicalize from "canonicalize";
+import { keccak256, toBytes } from "viem";
+
+const ERC8257_SLUG_PATTERN = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
+const ERC8257_SLUG_RE = new RegExp(`^${ERC8257_SLUG_PATTERN}$`);
 
 function baseUrl() {
   return (process.env.PUBLIC_BASE_URL || "https://agentic.clawbots.org").replace(/\/$/, "");
@@ -21,16 +25,10 @@ function facilitator() {
   return process.env.X402_FACILITATOR_URL || "https://api.cdp.coinbase.com/platform/v2/x402";
 }
 
-function stableStringify(value) {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
 export function manifestHash(value) {
-  return `sha256-${createHash("sha256").update(stableStringify(value)).digest("hex")}`;
+  const canonical = canonicalize(value);
+  if (!canonical) throw new Error("Failed to canonicalize ERC-8257 manifest");
+  return keccak256(toBytes(canonical));
 }
 
 function toolEntry(spec, base) {
@@ -123,6 +121,7 @@ export function buildSingleToolManifest(spec) {
 
 export function buildErc8257ToolManifest(spec) {
   const base = baseUrl();
+  if (!ERC8257_SLUG_RE.test(spec.slug)) throw new Error("invalid ERC-8257 slug");
   const body = {
     schemaVersion: "erc-8257-tool-manifest/v1",
     slug: spec.slug,
@@ -155,4 +154,58 @@ export function buildErc8257ToolManifest(spec) {
   return { ...body, manifestHash: manifestHash(body) };
 }
 
-export default { buildManifest, buildSingleToolManifest, buildErc8257ToolManifest, manifestHash };
+export function verifyErc8257Manifest(bytes, { expectedMetadataURI, expectedCreatorAddress } = {}) {
+  const errors = [];
+  let text;
+  let doc;
+  if (!(bytes instanceof Uint8Array)) errors.push("bytes_type");
+  if (bytes?.[0] === 0xef && bytes?.[1] === 0xbb && bytes?.[2] === 0xbf) errors.push("utf8_bom");
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    errors.push("invalid_utf8");
+  }
+  try {
+    doc = JSON.parse(text);
+  } catch {
+    errors.push("invalid_json");
+  }
+
+  const checkNfc = value => {
+    if (typeof value === "string" && value !== value.normalize("NFC")) errors.push("non_nfc_string");
+    else if (Array.isArray(value)) value.forEach(checkNfc);
+    else if (value && typeof value === "object") Object.values(value).forEach(checkNfc);
+  };
+  if (doc) checkNfc(doc);
+
+  if (doc && expectedMetadataURI !== undefined) {
+    let expected;
+    try {
+      expected = new URL(expectedMetadataURI);
+      if (
+        expected.protocol !== "https:" ||
+        expected.search ||
+        expected.hash ||
+        !new RegExp(`^\\/.well-known\\/ai-tool\\/${ERC8257_SLUG_PATTERN}\\.json$`).test(expected.pathname)
+      ) errors.push("metadata_uri_shape");
+    } catch {
+      errors.push("metadata_uri_shape");
+    }
+    if (doc.metadataURI !== expectedMetadataURI) errors.push("metadata_uri_mismatch");
+  }
+  if (doc && !ERC8257_SLUG_RE.test(String(doc.slug || ""))) errors.push("slug_format");
+  if (doc && expectedCreatorAddress !== undefined) {
+    const creator = String(doc.creatorAddress || "");
+    if (!/^0x[0-9a-f]{40}$/.test(creator)) errors.push("creator_address_format");
+    if (creator.toLowerCase() !== String(expectedCreatorAddress).toLowerCase()) errors.push("creator_binding_mismatch");
+  }
+  if (doc) {
+    const recorded = doc.manifestHash;
+    if (!/^0x[0-9a-f]{64}$/.test(String(recorded || ""))) errors.push("manifest_hash_format");
+    const { manifestHash: ignored, ...hashable } = doc;
+    if (typeof recorded === "string" && recorded !== manifestHash(hashable)) errors.push("manifest_hash_mismatch");
+  }
+  return { ok: errors.length === 0, errors: [...new Set(errors)] };
+}
+
+export default { buildManifest, buildSingleToolManifest, buildErc8257ToolManifest, manifestHash, verifyErc8257Manifest };

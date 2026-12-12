@@ -21,6 +21,7 @@
 import {
   buildPaymentRequirements,
   buildPaymentRequired,
+  validatePaymentPolicy,
   verifyPayment,
   settlePayment,
   encodeSettleResponse,
@@ -40,7 +41,7 @@ import { warn } from "./log.mjs";
  *   payment?: { type: 'x402', wallet?: string, transaction?: string, verified?: boolean },
  *   envelope?: object,
  *   settleResponseHeader?: string,
- *   errorCode?: 'payment_invalid' | 'payment_failed'
+ *   errorCode?: 'payment_invalid' | 'payment_failed' | 'payment_pending'
  * }>}
  */
 export async function checkAccess(req, opts = {}) {
@@ -50,7 +51,14 @@ export async function checkAccess(req, opts = {}) {
     description: opts.description,
     maxTimeoutSeconds: opts.maxTimeoutSeconds,
     spec: opts.spec,
+    paymentPolicy: opts.paymentPolicy,
   };
+
+  const paymentPolicy = validatePaymentPolicy(safeOpts.paymentPolicy || {});
+  if (!paymentPolicy.ok) {
+    warn({ at: "gate.policy", reason: paymentPolicy.reason, scheme: paymentPolicy.scheme, network: paymentPolicy.network });
+    throw new Error(`x402 payment policy invalid: ${paymentPolicy.reason}`);
+  }
 
   const requirements = buildPaymentRequirements(req, safeOpts);
   // v2 header takes precedence; fall back to v1 for legacy clients.
@@ -105,7 +113,7 @@ export async function checkAccess(req, opts = {}) {
     return {
       allowed: false,
       envelope: buildPaymentRequired(req, { ...safeOpts, error: settle.reason || "payment_failed" }),
-      errorCode: "payment_failed",
+      errorCode: settle.pending ? "payment_pending" : "payment_failed",
     };
   }
 
