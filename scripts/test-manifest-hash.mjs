@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { manifestHash, verifyErc8257Manifest } from "./_lib-manifest.mjs";
+import { buildErc8257ToolManifest, manifestHash, verifyErc8257Manifest } from "./_lib-manifest.mjs";
 
 const manifest = {
   z: "é",
@@ -20,6 +20,29 @@ assert.equal(
   }),
 );
 assert.notEqual(manifestHash({ ...manifest, extension: "changes-the-commitment" }), manifestHash(manifest));
+
+const generated = buildErc8257ToolManifest({
+  slug: "example",
+  name: "Example",
+  version: "1.0.0",
+  description: "A generated fixture",
+  priceUsd: 0.02,
+  x402: {
+    network: "base",
+    asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    payTo: "0xAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAaAa",
+    maxTimeoutSeconds: 300,
+  },
+  inputSchema: { type: "object" },
+  outputSchema: { type: "object" },
+});
+assert.equal(generated.type, "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1");
+assert.deepEqual(generated.pricing, [{
+  amount: "20000",
+  asset: "eip155:8453/erc20:0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase(),
+  recipient: "eip155:8453:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  protocol: "x402",
+}]);
 
 const valid = {
   schemaVersion: "erc-8257-tool-manifest/v1",

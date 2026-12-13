@@ -122,7 +122,9 @@ export function buildSingleToolManifest(spec) {
 export function buildErc8257ToolManifest(spec) {
   const base = baseUrl();
   if (!ERC8257_SLUG_RE.test(spec.slug)) throw new Error("invalid ERC-8257 slug");
+  const network = normalizeNetwork(spec.x402.network);
   const body = {
+    type: "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
     schemaVersion: "erc-8257-tool-manifest/v1",
     slug: spec.slug,
     name: spec.name,
@@ -132,6 +134,12 @@ export function buildErc8257ToolManifest(spec) {
     metadataURI: `${base}/.well-known/ai-tool/${spec.slug}.json`,
     endpoint: `${base}/api/agentic/tools/${spec.slug}`,
     mcpName: spec.slug,
+    pricing: [{
+      amount: dollarsToAtomicUSDC(String(spec.priceUsd)),
+      asset: `${network}/erc20:${String(spec.x402.asset).toLowerCase()}`,
+      recipient: `${network}:${String(spec.x402.payTo).toLowerCase()}`,
+      protocol: "x402",
+    }],
     payment: {
       protocol: "x402",
       version: 2,
