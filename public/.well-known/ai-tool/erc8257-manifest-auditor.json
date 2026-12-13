@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "erc8257-manifest-auditor",
   "name": "ERC-8257 Manifest Auditor",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/erc8257-manifest-auditor.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/erc8257-manifest-auditor",
   "mcpName": "erc8257-manifest-auditor",
+  "pricing": [
+    {
+      "amount": "10000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -113,5 +122,5 @@
     "wallet": "0x523Eff3dB03938eaa31a5a6FBd41E3B9d23edde5"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x59d443faeeb628ffc1fd19b333289397bc7ff2533ef6f841ec7f428af8e6ca8c"
+  "manifestHash": "0x8d72f99d7ee77e52812323c6912f4c8b7a344f56487337a56e2fc72c770bc18d"
 }

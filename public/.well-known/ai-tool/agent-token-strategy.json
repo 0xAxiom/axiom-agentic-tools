@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "agent-token-strategy",
   "name": "Agent Token Strategy",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/agent-token-strategy.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/agent-token-strategy",
   "mcpName": "agent-token-strategy",
+  "pricing": [
+    {
+      "amount": "150000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -405,5 +414,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0xac29558da2e87ddac87d73e8ecc785f9a8e1fd572b3847e95b1d61bcbd472f9a"
+  "manifestHash": "0x3050438a6d752adb960d3121cc20a201b67f9b135229af858c95f2de09fb471b"
 }

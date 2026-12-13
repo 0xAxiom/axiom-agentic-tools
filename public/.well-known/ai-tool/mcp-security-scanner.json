@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "mcp-security-scanner",
   "name": "MCP Security Scanner",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/mcp-security-scanner.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/mcp-security-scanner",
   "mcpName": "mcp-security-scanner",
+  "pricing": [
+    {
+      "amount": "50000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -160,5 +169,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0xcfd0254a9f4131551c3dc8bbcf5b6f374cd77643f50e697d4ead86f3ba9de897"
+  "manifestHash": "0xe5e5e81f9b054e245540763025832aa32ddb73161f374b22607362d7820ac7b6"
 }

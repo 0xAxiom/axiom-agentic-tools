@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "multi-agent-workflow-designer",
   "name": "Multi-Agent Workflow Designer",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/multi-agent-workflow-designer.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/multi-agent-workflow-designer",
   "mcpName": "multi-agent-workflow-designer",
+  "pricing": [
+    {
+      "amount": "100000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -308,5 +317,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "0x624d7eab24d3165da7166fddb4fbdc1b7a1204f4c1e5b2c9e886f582c6887e4b"
+  "manifestHash": "0xfe51d49b6f083ea125c0def475dc6e3f40c5c606f4e95d83437c10d4c29682a7"
 }
