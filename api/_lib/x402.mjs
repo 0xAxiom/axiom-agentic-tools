@@ -169,6 +169,28 @@ export function validatePaymentPolicy({
  * A supported pair with a malformed payTo is still unsafe: clients could sign a
  * quote that cannot settle to the intended recipient.
  */
+export function buildPaymentCapabilitySummary({ facilitatorUrl = FACILITATOR_URL, nodeEnv = process.env.NODE_ENV } = {}) {
+  const facilitator = validateFacilitatorConfig({ facilitatorUrl, nodeEnv });
+  const mode = isCdpFacilitatorUrl(facilitatorUrl)
+    ? "cdp"
+    : /^https:\/\/(?:www\.)?x402\.org(?:\/|$)/i.test(facilitatorUrl)
+      ? "public"
+      : "self-hosted";
+  return {
+    supportedPairs: [...SUPPORTED_PAYMENT_PAIRS].sort(),
+    facilitator: {
+      mode,
+      url: facilitatorUrl,
+      productionSafe: facilitator.ok,
+    },
+    productionSafe: facilitator.ok && SUPPORTED_PAYMENT_PAIRS.size > 0,
+  };
+}
+
+function isCdpFacilitatorUrl(url) {
+  return /^https:\/\/api\.cdp\.coinbase\.com(?:\/|$)/i.test(url);
+}
+
 export function validatePaymentConfig({ scheme = "exact", network = NETWORK, payTo = PAY_TO } = {}) {
   const normalizedNetwork = normalizeNetwork(network);
   if (!isSupportedPaymentPair(scheme, normalizedNetwork)) {
@@ -610,6 +632,7 @@ export default {
   isCdpFacilitator,
   validateFacilitatorConfig,
   validatePaymentPolicy,
+  buildPaymentCapabilitySummary,
   dollarsToAtomicUSDC,
   buildPaymentRequirements,
   buildPaymentRequired,

@@ -18,6 +18,7 @@ import {
   validatePaymentRequirements,
   verifyPayment,
   settlePayment,
+  buildPaymentCapabilitySummary,
 } from "../api/_lib/x402.mjs";
 import { list as registryList } from "../api/_lib/registry.mjs";
 
@@ -103,6 +104,14 @@ const verifyRejected = await verifyPayment(invalidRequirements, "not-base64");
 assert(!verifyRejected.isValid && verifyRejected.reason === "invalid_amount", "verify must reject invalid requirements before facilitator work");
 const settleRejected = await settlePayment(invalidRequirements, "not-base64");
 assert(!settleRejected.success && settleRejected.reason === "invalid_amount", "settle must reject invalid requirements before facilitator work");
+
+const capabilitySummary = buildPaymentCapabilitySummary({
+  facilitatorUrl: DEFAULT_FACILITATOR_URL,
+  nodeEnv: "production",
+});
+assert(capabilitySummary.supportedPairs.includes("exact|eip155:8453"), "capability summary must expose the supported payment pair");
+assert(capabilitySummary.facilitator.mode === "cdp", "capability summary must identify the CDP facilitator mode");
+assert(capabilitySummary.productionSafe === true, "capability summary must report a safe production configuration");
 
 if (failures.length) {
   process.stderr.write(`x402 route matrix failed (${failures.length}):\n${failures.map(f => `- ${f}`).join("\n")}\n`);
