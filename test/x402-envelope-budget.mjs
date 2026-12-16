@@ -59,6 +59,11 @@ assert.rejects(
   /expectedResourceMethod must be a standard HTTP method/,
 );
 
+assert.rejects(
+  () => handler({ input: { envelope, expectedAsset: "USDC", maxUsdc: 0.02 } }),
+  /expectedAsset must be a 0x-prefixed 20-byte EVM address/,
+);
+
 const wrongScheme = await handler({
   input: { envelope: { accepts: [{ ...envelope.accepts[0], scheme: "upto" }] }, maxUsdc: 0.02 },
 });

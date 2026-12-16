@@ -211,6 +211,15 @@ function normalizeExpectedPayTo(value) {
   return normalized;
 }
 
+function normalizeExpectedAsset(value) {
+  if (value == null || value === "") return BASE_USDC;
+  const normalized = String(value).trim().toLowerCase();
+  if (!/^0x[a-f0-9]{40}$/.test(normalized)) {
+    throw new AgenticToolError("bad_input", "expectedAsset must be a 0x-prefixed 20-byte EVM address");
+  }
+  return normalized;
+}
+
 function resourceBinding(value) {
   if (value == null || value === "") {
     return { url: null, host: null, protocol: null, path: null, parseable: false };
@@ -328,7 +337,7 @@ export async function handler({ input }) {
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
   const expectedNetworkNorm = String(expectedNetwork).toLowerCase();
-  const expectedAssetNorm = String(expectedAsset || BASE_USDC).toLowerCase();
+  const expectedAssetNorm = normalizeExpectedAsset(expectedAsset);
   const expectedSchemeNorm = String(expectedScheme || "exact").trim().toLowerCase();
   const expectedResourceNorm = normalizeExpectedResource(expectedResource);
   const expectedResourceMethodNorm = normalizeExpectedResourceMethod(expectedResourceMethod);
