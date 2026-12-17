@@ -91,6 +91,53 @@ function challengeVersion(value) {
   return value.x402Version ?? value.version ?? value.x402?.version ?? null;
 }
 
+function findResponseIntegrityMetadata(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const candidates = [
+    value.responseIntegrity,
+    value.response_integrity,
+    value.responseIntegrityMetadata,
+    value.response_integrity_metadata,
+    value.extensions?.responseIntegrity,
+    value.extensions?.["http-message-signatures"],
+  ].filter(Boolean);
+  const direct = ["registrationUrl", "signatureSchemes", "signatureInput", "signature", "contentDigest"]
+    .some(key => Object.prototype.hasOwnProperty.call(value, key));
+  const raw = candidates[0] ?? (direct ? value : null);
+  if (!raw || typeof raw !== "object") return null;
+  const signatureInput = raw.signatureInput ?? raw["signature-input"] ?? value.signatureInput ?? value["signature-input"] ?? null;
+  const signature = raw.signature ?? value.signature ?? null;
+  const contentDigest = raw.contentDigest ?? raw["content-digest"] ?? value.contentDigest ?? value["content-digest"] ?? null;
+  const signatureSchemes = raw.signatureSchemes ?? value.signatureSchemes ?? [];
+  const missingProofFields = [];
+  if (!signatureInput) missingProofFields.push("signatureInput");
+  if (!signature) missingProofFields.push("signature");
+  if (!contentDigest) missingProofFields.push("contentDigest");
+  return {
+    present: true,
+    registrationUrl: raw.registrationUrl ?? value.registrationUrl ?? null,
+    signatureSchemes: Array.isArray(signatureSchemes) ? signatureSchemes.map(String).filter(Boolean) : [String(signatureSchemes)].filter(Boolean),
+    hasSignatureInput: Boolean(signatureInput),
+    hasSignature: Boolean(signature),
+    hasContentDigest: Boolean(contentDigest),
+    missingProofFields,
+  };
+}
+
+function responseIntegrityFromHeaders(headers) {
+  const normalized = Object.fromEntries(headerEntries(headers));
+  const parsed = parseMaybeJson(normalized["response-integrity"] ?? normalized["x-response-integrity"]);
+  const direct = {};
+  const registrationUrl = normalized["registration-url"] ?? normalized["response-integrity-registration-url"];
+  const signatureSchemes = normalized["signature-schemes"]?.split(",").map(value => value.trim()).filter(Boolean);
+  if (registrationUrl) direct.registrationUrl = registrationUrl;
+  if (signatureSchemes?.length) direct.signatureSchemes = signatureSchemes;
+  if (normalized["signature-input"]) direct["signature-input"] = normalized["signature-input"];
+  if (normalized.signature) direct.signature = normalized.signature;
+  if (normalized["content-digest"]) direct["content-digest"] = normalized["content-digest"];
+  return findResponseIntegrityMetadata(parsed) ?? findResponseIntegrityMetadata(direct);
+}
+
 function challengeConsistency(headers, envelope) {
   const rows = headerEntries(headers)
     .filter(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name))
@@ -325,6 +372,11 @@ export async function handler({ input }) {
   const challenge = challengeConsistency(headers, parsedEnvelope);
   const settlement = settlementEvidence(headers);
   const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const responseIntegrity = findResponseIntegrityMetadata(parsedEnvelope)
+    ?? firstRequirementArray(candidates).map(requirement => findResponseIntegrityMetadata(requirement)).find(Boolean)
+    ?? responseIntegrityFromHeaders(headers);
+  const responseIntegrityIncomplete = Boolean(responseIntegrity?.present)
+    && (!responseIntegrity.registrationUrl || responseIntegrity.signatureSchemes.length === 0 || responseIntegrity.missingProofFields.length > 0);
   const timing = timingFor(firstRequirementArray(candidates));
   const amounts = requirements.map(r => r.usdc).filter(v => typeof v === "number" && Number.isFinite(v));
   const networks = unique(requirements.map(r => r.network));
@@ -376,6 +428,8 @@ export async function handler({ input }) {
   if (expectedResourceNorm && !requirements.some(r => normalizeExpectedResource(r.resource) === expectedResourceNorm)) warnings.push("no requirement matches expectedResource");
   if (expectedResourceMethodNorm && !requirements.some(r => String(r.method || "").toUpperCase() === expectedResourceMethodNorm)) warnings.push("no requirement matches expectedResourceMethod");
   if (expectedPayToNorm && !requirements.some(r => String(r.payTo || "").trim().toLowerCase() === expectedPayToNorm)) warnings.push("no requirement matches expectedPayTo");
+  if (responseIntegrity?.present) warnings.push("response-integrity metadata advertised; preserve and validate it before trusting a signed payment response");
+  if (responseIntegrityIncomplete) warnings.push("response-integrity metadata is incomplete");
   if (payTo.length === 0 && requirements.length > 0) warnings.push("requirements omit payTo recipient");
   if (requirements.some(r => !r.resourceParseable)) warnings.push("one or more requirements have an unparseable resource URL");
   if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
@@ -399,7 +453,7 @@ export async function handler({ input }) {
   const methodBindingSafe = expectedResourceMethodNorm
     ? resourceMethods.length === 1 && requirements.every(r => r.method != null) && resourceMethods[0] === expectedResourceMethodNorm
     : resourceMethods.length <= 1;
-  if (baseCompatible && amountAliasesSafe && hasSpendCeiling && withinBudget === true && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent && resourceBindingSafe && methodBindingSafe) decision = "allow";
+  if (baseCompatible && amountAliasesSafe && hasSpendCeiling && withinBudget === true && cheapestCompatible?.usdc != null && timingSafe && challenge.consistent && resourceBindingSafe && methodBindingSafe && !responseIntegrityIncomplete) decision = "allow";
   else if (baseCompatible && timingSafe) decision = "review";
 
   // This tool is a pre-signing auditor. Make the boundary explicit in the
@@ -442,6 +496,8 @@ export async function handler({ input }) {
       headerNames: headerEntries(headers).map(([name]) => name),
       parsedJson: typeof parsedEnvelope === "object" && parsedEnvelope !== null,
       settlement,
+      responseIntegrity: responseIntegrity ?? { present: false },
+      responseIntegrityIncomplete,
       ...signerEvidence,
     },
   };
