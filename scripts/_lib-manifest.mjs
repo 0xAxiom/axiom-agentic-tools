@@ -213,6 +213,23 @@ export function verifyErc8257Manifest(bytes, { expectedMetadataURI, expectedCrea
     const { manifestHash: ignored, ...hashable } = doc;
     if (typeof recorded === "string" && recorded !== manifestHash(hashable)) errors.push("manifest_hash_mismatch");
   }
+  if (doc && Array.isArray(doc.pricing)) {
+    const pricingChains = new Set();
+    for (const row of doc.pricing) {
+      const asset = String(row?.asset || "");
+      const recipient = String(row?.recipient || "");
+      const assetMatch = /^eip155:([0-9]+)\/erc20:0x[0-9a-f]{40}$/.exec(asset);
+      const recipientMatch = /^eip155:([0-9]+):0x[0-9a-f]{40}$/.exec(recipient);
+      if (!assetMatch) errors.push("pricing_asset_format");
+      if (!recipientMatch) errors.push("pricing_recipient_format");
+      if (assetMatch && recipientMatch && assetMatch[1] !== recipientMatch[1]) {
+        errors.push("pricing_chain_mismatch");
+      }
+      if (assetMatch) pricingChains.add(assetMatch[1]);
+      if (recipientMatch) pricingChains.add(recipientMatch[1]);
+    }
+    if (pricingChains.size > 1) errors.push("pricing_chain_mismatch");
+  }
   return { ok: errors.length === 0, errors: [...new Set(errors)] };
 }
 

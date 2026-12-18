@@ -103,4 +103,47 @@ assert.ok(verifyErc8257Manifest(new TextEncoder().encode(JSON.stringify({
   expectedCreatorAddress: valid.creatorAddress,
 }).errors.includes("slug_format"));
 
+const priced = {
+  ...valid,
+  pricing: [{
+    amount: "20000",
+    asset: "eip155:8453/erc20:0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    recipient: "eip155:8453:0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    protocol: "x402",
+  }],
+};
+const pricedBytes = new TextEncoder().encode(JSON.stringify({
+  ...priced,
+  manifestHash: manifestHash(priced),
+}));
+assert.deepEqual(
+  verifyErc8257Manifest(pricedBytes, {
+    expectedMetadataURI: valid.metadataURI,
+    expectedCreatorAddress: valid.creatorAddress,
+  }),
+  { ok: true, errors: [] },
+);
+assert.ok(verifyErc8257Manifest(new TextEncoder().encode(JSON.stringify({
+  ...priced,
+  pricing: [{ ...priced.pricing[0], recipient: "eip155:1:0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }],
+  manifestHash: manifestHash({
+    ...priced,
+    pricing: [{ ...priced.pricing[0], recipient: "eip155:1:0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" }],
+  }),
+})), {
+  expectedMetadataURI: valid.metadataURI,
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("pricing_chain_mismatch"));
+assert.ok(verifyErc8257Manifest(new TextEncoder().encode(JSON.stringify({
+  ...priced,
+  pricing: [{ ...priced.pricing[0], asset: "eip155:8453/erc20:0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }],
+  manifestHash: manifestHash({
+    ...priced,
+    pricing: [{ ...priced.pricing[0], asset: "eip155:8453/erc20:0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" }],
+  }),
+})), {
+  expectedMetadataURI: valid.metadataURI,
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("pricing_asset_format"));
+
 console.log("✓ ERC-8257 manifest verifier enforces URI, creator, byte, and hash bindings");
