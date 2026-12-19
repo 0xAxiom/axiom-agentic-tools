@@ -90,4 +90,12 @@ assert.notEqual(credentialedResource.decision, "allow");
 assert.equal(credentialedResource.resourceBinding.credentials, true);
 assert.match(credentialedResource.warnings.join(" | "), /userinfo-bearing resources/);
 
+const nonDefaultPort = await handler({ input: {
+  envelope: { ...base, accepts: [{ ...base.accepts[0], resource: "https://agentic.clawbots.org:8443/api/agentic/tools/x402-envelope-auditor" }] },
+  maxUsdc: 0.05,
+} });
+assert.notEqual(nonDefaultPort.decision, "allow");
+assert.deepEqual(nonDefaultPort.resourceBinding.ports, ["8443"]);
+assert.match(nonDefaultPort.warnings.join(" | "), /non-default HTTPS port/);
+
 console.log("x402-envelope-auditor resource binding guard: pass");

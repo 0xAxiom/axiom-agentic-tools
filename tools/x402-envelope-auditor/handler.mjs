@@ -269,7 +269,7 @@ function normalizeExpectedAsset(value) {
 
 function resourceBinding(value) {
   if (value == null || value === "") {
-    return { url: null, host: null, protocol: null, path: null, parseable: false };
+    return { url: null, host: null, protocol: null, port: null, path: null, parseable: false };
   }
   try {
     const url = new URL(String(value));
@@ -277,12 +277,13 @@ function resourceBinding(value) {
       url: String(value),
       host: url.hostname.toLowerCase(),
       protocol: url.protocol.toLowerCase(),
+      port: url.port ? Number(url.port) : (url.protocol === "https:" ? 443 : url.protocol === "http:" ? 80 : null),
       path: `${url.pathname || "/"}${url.search || ""}`,
       credentials: Boolean(url.username || url.password),
       parseable: true,
     };
   } catch {
-    return { url: String(value), host: null, protocol: null, path: null, credentials: false, parseable: false };
+    return { url: String(value), host: null, protocol: null, port: null, path: null, credentials: false, parseable: false };
   }
 }
 
@@ -310,6 +311,7 @@ function normalizeRequirement(req) {
     resource: resource.url,
     resourceHost: resource.host,
     resourceProtocol: resource.protocol,
+    resourcePort: resource.port,
     resourcePath: resource.path,
     resourceCredentials: resource.credentials,
     resourceParseable: resource.parseable,
@@ -385,6 +387,7 @@ export async function handler({ input }) {
   const resourceHosts = unique(requirements.map(r => r.resourceHost));
   const resourcePaths = unique(requirements.map(r => r.resourcePath));
   const resourceMethods = unique(requirements.map(r => r.method == null ? null : String(r.method).toUpperCase()));
+  const resourcePorts = unique(requirements.map(r => r.resourcePort));
   const cheapestUsdc = amounts.length ? Math.min(...amounts) : null;
   const mostExpensiveUsdc = amounts.length ? Math.max(...amounts) : null;
 
@@ -435,6 +438,7 @@ export async function handler({ input }) {
   if (requirements.some(r => !r.resourceHost)) warnings.push("one or more requirements omit a parseable resource host");
   if (requirements.some(r => r.resourceCredentials)) warnings.push("one or more resource bindings contain URL credentials; do not sign payment for userinfo-bearing resources");
   if (requirements.some(r => r.resourceProtocol !== "https:")) warnings.push("one or more resource bindings are not HTTPS");
+  if (requirements.some(r => r.resourcePort !== 443)) warnings.push("one or more resource bindings use a non-default HTTPS port");
   if (resourceHosts.length > 1) warnings.push("multiple resource hosts were present");
   if (resourcePaths.length > 1) warnings.push("multiple resource paths were present");
   if (resourceMethods.length > 1) warnings.push("multiple resource methods were present");
@@ -449,7 +453,7 @@ export async function handler({ input }) {
   let decision = "deny";
   const timingSafe = timing.expiredCount === 0 && timing.notYetValidCount === 0 && timing.invalidWindowCount === 0 && timing.unparseableExpiryCount === 0 && timing.unparseableValidAfterCount === 0;
   const amountAliasesSafe = !requirements.some(r => r.amountAliasMismatch);
-  const resourceBindingSafe = resourceHosts.length === 1 && resourcePaths.length === 1 && requirements.every(r => r.resourceParseable && r.resourceProtocol === "https:" && !r.resourceCredentials);
+  const resourceBindingSafe = resourceHosts.length === 1 && resourcePaths.length === 1 && resourcePorts.length === 1 && resourcePorts[0] === "443" && requirements.every(r => r.resourceParseable && r.resourceProtocol === "https:" && r.resourcePort === 443 && !r.resourceCredentials);
   const methodBindingSafe = expectedResourceMethodNorm
     ? resourceMethods.length === 1 && requirements.every(r => r.method != null) && resourceMethods[0] === expectedResourceMethodNorm
     : resourceMethods.length <= 1;
@@ -484,6 +488,7 @@ export async function handler({ input }) {
       hosts: resourceHosts,
       paths: resourcePaths,
       methods: resourceMethods,
+      ports: resourcePorts,
       credentials: requirements.some(r => r.resourceCredentials),
       consistent: resourceBindingSafe,
       methodConsistent: methodBindingSafe,

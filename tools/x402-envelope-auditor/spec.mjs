@@ -82,11 +82,12 @@ export const spec = {
       requirements: { type: "array", items: { type: "object" } },
       resourceBinding: {
         type: "object",
-        required: ["hosts", "paths", "methods", "credentials", "consistent", "methodConsistent"],
+        required: ["hosts", "paths", "methods", "ports", "credentials", "consistent", "methodConsistent"],
         properties: {
           hosts: { type: "array", items: { type: "string" } },
           paths: { type: "array", items: { type: "string" } },
           methods: { type: "array", items: { type: "string" } },
+          ports: { type: "array", items: { type: "string" } },
           credentials: { type: "boolean" },
           consistent: { type: "boolean" },
           methodConsistent: { type: "boolean" },
@@ -191,6 +192,7 @@ export const spec = {
           hosts: ["agentic.clawbots.org"],
           paths: ["/api/agentic/tools/x402-envelope-auditor"],
           methods: ["POST"],
+          ports: ["443"],
           consistent: true,
           methodConsistent: true,
         },
