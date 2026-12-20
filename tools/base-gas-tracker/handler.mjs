@@ -63,7 +63,11 @@ function detectTrend(history) {
 }
 
 export async function handler({ input }) {
-  const blocks = Math.min(20, Math.max(1, parseInt(input?.blocks ?? 10) || 10));
+  const rawBlocks = input?.blocks ?? 10;
+  if (!Number.isInteger(rawBlocks) || rawBlocks < 1 || rawBlocks > 20) {
+    throw new AgenticToolError("bad_input", "blocks must be an integer between 1 and 20");
+  }
+  const blocks = rawBlocks;
 
   // Parallel: gasPrice + feeHistory
   const [gasPriceHex, feeHistory] = await Promise.all([

@@ -67,3 +67,20 @@ assert.equal(settleRejected.success, false);
 assert.equal(settleRejected.reason, "could not decode paymentPayload");
 
 console.log("x402 validation guards: pass");
+import { handler as baseGasTracker } from "../tools/base-gas-tracker/handler.mjs";
+
+async function checkBaseGasTrackerInputGuard() {
+  await assert.rejects(
+    () => baseGasTracker({ input: { blocks: "5" } }),
+    error => error?.code === "bad_input" && /between 1 and 20/.test(error.message),
+    "base-gas-tracker must reject string coercion instead of silently changing the request"
+  );
+  await assert.rejects(
+    () => baseGasTracker({ input: { blocks: 21 } }),
+    error => error?.code === "bad_input",
+    "base-gas-tracker must reject blocks above its declared maximum"
+  );
+  process.stdout.write("✓ base-gas-tracker rejects non-integer/out-of-range blocks before RPC\n");
+}
+
+await checkBaseGasTrackerInputGuard();
