@@ -29,6 +29,11 @@ export const DEFAULT_NETWORK = "eip155:8453";
 export const DEFAULT_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402";
 export const DEFAULT_PAY_TO = "0xef2cc7d15d3421629f93ffa39727f14179f31c75";
 export const SUPPORTED_PAYMENT_PAIRS = new Set(["exact|eip155:8453"]);
+export const FACILITATOR_MODES = new Set(["cdp", "self-hosted"]);
+
+export function isSupportedFacilitatorMode(mode) {
+  return FACILITATOR_MODES.has(mode);
+}
 
 export function normalizeNetwork(network) {
   // Some Vercel envs still carry the old v1 alias. Keep operator env drift from
@@ -627,6 +632,8 @@ export default {
   DEFAULT_FACILITATOR_URL,
   DEFAULT_PAY_TO,
   SUPPORTED_PAYMENT_PAIRS,
+  FACILITATOR_MODES,
+  isSupportedFacilitatorMode,
   isSupportedPaymentPair,
   validatePaymentRequirements,
   isCdpFacilitator,

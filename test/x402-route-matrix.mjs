@@ -19,6 +19,7 @@ import {
   verifyPayment,
   settlePayment,
   buildPaymentCapabilitySummary,
+  isSupportedFacilitatorMode,
 } from "../api/_lib/x402.mjs";
 import { list as registryList } from "../api/_lib/registry.mjs";
 
@@ -32,9 +33,18 @@ for (const spec of specs) {
   if (spec.priceUsd === 0) continue;
   const advertisedScheme = spec.x402?.scheme || "exact";
   const advertisedNetwork = normalizeNetwork(spec.x402?.network || "eip155:8453");
+  const advertisedFacilitatorMode = spec.x402?.facilitatorMode;
   assert(
     isSupportedPaymentPair(advertisedScheme, advertisedNetwork),
     `${spec.slug}: unsupported advertised pair ${advertisedScheme}|${advertisedNetwork}`,
+  );
+  assert(
+    isSupportedFacilitatorMode(advertisedFacilitatorMode),
+    `${spec.slug}: paid route must declare facilitatorMode cdp or self-hosted`,
+  );
+  assert(
+    advertisedFacilitatorMode === "cdp",
+    `${spec.slug}: unsupported facilitator mode ${advertisedFacilitatorMode}`,
   );
 
   const emitted = buildPaymentRequirements({}, { priceUsd: String(spec.priceUsd) });
