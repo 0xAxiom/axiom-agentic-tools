@@ -66,11 +66,17 @@ function auditManifest(raw, expected = {}) {
   }
 
   const expectedOrigin = expected.origin ? String(expected.origin).replace(/\/$/, "") : null;
-  if (expectedOrigin && metadataURI) {
+  if (expectedOrigin) {
     try {
-      if (new URL(metadataURI).origin === expectedOrigin) checks.push(pass("expectedOrigin", "metadataURI matches expected origin"));
-      else checks.push(fail("expectedOrigin", "metadataURI does not match expected origin"));
-    } catch { checks.push(fail("expectedOrigin", "metadataURI is not parseable")); }
+      const expectedUrl = new URL(expectedOrigin);
+      if (expectedUrl.protocol !== "https:" || expectedUrl.pathname !== "/" || expectedUrl.search || expectedUrl.hash || expectedUrl.username || expectedUrl.password) {
+        checks.push(fail("expectedOrigin", "expected.origin must be an HTTPS origin without path, query, hash, or credentials"));
+      } else if (metadataURI && new URL(metadataURI).origin === expectedUrl.origin) {
+        checks.push(pass("expectedOrigin", "metadataURI matches expected origin"));
+      } else {
+        checks.push(fail("expectedOrigin", "metadataURI does not match expected origin"));
+      }
+    } catch { checks.push(fail("expectedOrigin", "expected.origin must be a valid HTTPS origin")); }
   }
   if (expected.creatorAddress) {
     if (String(creator).toLowerCase() === String(expected.creatorAddress).toLowerCase()) checks.push(pass("expectedCreator", "creatorAddress matches expected creator"));
