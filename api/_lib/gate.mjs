@@ -44,6 +44,10 @@ import { warn } from "./log.mjs";
  *   errorCode?: 'payment_invalid' | 'payment_failed' | 'payment_pending'
  * }>}
  */
+export function shouldReleaseHandlerOutput(settle) {
+  return settle?.success === true && settle?.pending !== true;
+}
+
 export async function checkAccess(req, opts = {}) {
   const safeOpts = {
     priceUsd: opts.priceUsd,
@@ -108,7 +112,7 @@ export async function checkAccess(req, opts = {}) {
     };
   }
 
-  if (!settle.success) {
+  if (!shouldReleaseHandlerOutput(settle)) {
     warn({ at: "gate.settle", reason: settle.reason, extensionResponses: settle.extensionResponses });
     return {
       allowed: false,
