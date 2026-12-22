@@ -22,6 +22,18 @@ const required = [
   "paid-tool flow is an x402 payment transport, not a wallet-policy layer",
   "consumers must install approval and policy controls",
   "Host applications remain responsible",
+  "## Documentation context",
+  "https://docs.base.org/llms.txt",
+  "https://docs.base.org/llms-full.txt",
+  "https://docs.base.org/get-started/resources-for-ai-agents.md",
+  "https://docs.base.org/mcp",
+  "documentation retrieval paths provide context only",
+  "not wallet authority",
+  "signer authority",
+  "facilitator authority",
+  "custody authority",
+  "spend authority",
+  "Keep documentation retrieval separate from approval, signing, payment, and deployment controls",
 ];
 
 const forbidden = [
@@ -30,6 +42,7 @@ const forbidden = [
   /the provider\s+(?:itself\s+)?(?:provides|enforces)\s+destination allowlists/i,
   /the provider\s+(?:itself\s+)?(?:provides|enforces)\s+prompt-injection protection/i,
   /paid-tool flow\s+is\s+(?:the|a)\s+wallet-policy layer/i,
+  /documentation retrieval\s+(?:provides|grants|is)\s+(?:wallet|signer|facilitator|custody|spend)\s+authority/i,
 ];
 
 const missing = required.filter((needle) => !readme.includes(needle));
