@@ -269,21 +269,28 @@ function normalizeExpectedAsset(value) {
 
 function resourceBinding(value) {
   if (value == null || value === "") {
-    return { url: null, host: null, protocol: null, port: null, path: null, parseable: false };
+    return { url: null, host: null, protocol: null, port: null, path: null, method: null, parseable: false };
   }
+  const rawUrl = value && typeof value === "object" && !Array.isArray(value)
+    ? value.url ?? value.href
+    : value;
+  const method = value && typeof value === "object" && !Array.isArray(value)
+    ? value.method ?? value.httpMethod ?? value.requestMethod ?? null
+    : null;
   try {
-    const url = new URL(String(value));
+    const url = new URL(String(rawUrl));
     return {
-      url: String(value),
+      url: url.toString(),
       host: url.hostname.toLowerCase(),
       protocol: url.protocol.toLowerCase(),
       port: url.port ? Number(url.port) : (url.protocol === "https:" ? 443 : url.protocol === "http:" ? 80 : null),
       path: `${url.pathname || "/"}${url.search || ""}`,
+      method: method == null ? null : String(method).trim().toUpperCase(),
       credentials: Boolean(url.username || url.password),
       parseable: true,
     };
   } catch {
-    return { url: String(value), host: null, protocol: null, port: null, path: null, credentials: false, parseable: false };
+    return { url: rawUrl == null ? String(value) : String(rawUrl), host: null, protocol: null, port: null, path: null, method: method == null ? null : String(method).trim().toUpperCase(), credentials: false, parseable: false };
   }
 }
 
@@ -299,6 +306,7 @@ function normalizeRequirement(req) {
   const asset = req.asset ?? req.token ?? null;
   const scheme = req.scheme ?? req.type ?? null;
   const resource = resourceBinding(req.resource);
+  const method = req.method ?? req.httpMethod ?? req.requestMethod ?? resource.method ?? null;
   return {
     scheme: scheme == null ? null : String(scheme),
     network: network == null ? null : String(network),
@@ -315,7 +323,7 @@ function normalizeRequirement(req) {
     resourcePath: resource.path,
     resourceCredentials: resource.credentials,
     resourceParseable: resource.parseable,
-    method: req.method ?? req.httpMethod ?? req.requestMethod ?? req.extra?.method ?? req.extra?.httpMethod ?? null,
+    method: method ?? req.extra?.method ?? req.extra?.httpMethod ?? null,
     description: req.description ?? null,
     rawKeys: Object.keys(req).sort(),
   };

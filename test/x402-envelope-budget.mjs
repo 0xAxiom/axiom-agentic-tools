@@ -44,6 +44,25 @@ const methodAlias = await handler({
 assert.equal(methodAlias.decision, "allow");
 assert.deepEqual(methodAlias.resourceBinding.methods, ["POST"]);
 
+const objectResource = await handler({
+  input: {
+    envelope: {
+      accepts: [{
+        ...envelope.accepts[0],
+        resource: {
+          type: "http",
+          url: envelope.accepts[0].resource,
+          method: "POST",
+        },
+      }],
+    },
+    expectedResourceMethod: "POST",
+    maxUsdc: 0.02,
+  },
+});
+assert.equal(objectResource.decision, "allow");
+assert.deepEqual(objectResource.resourceBinding.methods, ["POST"]);
+
 const methodDrift = await handler({
   input: {
     envelope: { accepts: [{ ...envelope.accepts[0], method: "GET" }] },
