@@ -10,6 +10,10 @@ import { AgenticToolError } from "../../api/_lib/errors.mjs";
 
 const BASE_NETWORK_ALIASES = new Set(["base", "eip155:8453", "8453"]);
 const BASE_USDC = "0x833589fcD6eDb6E08f4c7C32D4f71b54bdA02913".toLowerCase();
+const MAX_INPUT_BYTES = 512 * 1024;
+const MAX_HEADER_COUNT = 64;
+const MAX_HEADER_VALUE_BYTES = 64 * 1024;
+const MAX_REQUIREMENTS = 64;
 
 function normalizeNetwork(value) {
   if (value == null || value === "") return null;
@@ -30,6 +34,28 @@ function parseMaybeJson(value) {
     return JSON.parse(decoded);
   } catch {}
   return trimmed;
+}
+
+function inputByteLength(value) {
+  if (value == null) return 0;
+  if (typeof value === "string") return Buffer.byteLength(value, "utf8");
+  try { return Buffer.byteLength(JSON.stringify(value), "utf8"); } catch {
+    throw new AgenticToolError("bad_input", "envelope or headers must be JSON-serializable");
+  }
+}
+
+function assertBoundedInput(envelope, headers) {
+  const entries = headerEntries(headers);
+  if (entries.length > MAX_HEADER_COUNT) {
+    throw new AgenticToolError("bad_input", `headers exceed the ${MAX_HEADER_COUNT}-header limit`);
+  }
+  if (entries.some(([, value]) => Buffer.byteLength(value, "utf8") > MAX_HEADER_VALUE_BYTES)) {
+    throw new AgenticToolError("bad_input", `a header value exceeds the ${MAX_HEADER_VALUE_BYTES}-byte limit`);
+  }
+  const totalBytes = inputByteLength(envelope) + entries.reduce((sum, [, value]) => sum + Buffer.byteLength(value, "utf8"), 0);
+  if (totalBytes > MAX_INPUT_BYTES) {
+    throw new AgenticToolError("bad_input", `envelope and headers exceed the ${MAX_INPUT_BYTES}-byte input limit`);
+  }
 }
 
 function normalizePaymentFlow(payload) {
@@ -373,15 +399,20 @@ function timingFor(requirements) {
 
 export async function handler({ input }) {
   const { envelope, headers = {}, expectedNetwork = "eip155:8453", expectedAsset = BASE_USDC, expectedScheme = "exact", expectedResource, expectedResourceMethod, expectedPayTo, maxUsdc } = input || {};
+  assertBoundedInput(envelope, headers);
   const hasPaymentHeader = headerEntries(headers).some(([name]) => ["payment-required", "x-payment-required", "x-402-payment-required"].includes(name) || name.includes("payment"));
   if (envelope == null && !hasPaymentHeader) {
     throw new AgenticToolError("bad_input", "provide envelope or payment-required headers");
   }
 
   const { candidates, sources, parsedEnvelope } = collectCandidates(envelope, headers);
+  const rawRequirements = firstRequirementArray(candidates);
+  if (rawRequirements.length > MAX_REQUIREMENTS) {
+    throw new AgenticToolError("bad_input", `payment requirements exceed the ${MAX_REQUIREMENTS}-requirement limit`);
+  }
   const challenge = challengeConsistency(headers, parsedEnvelope);
   const settlement = settlementEvidence(headers);
-  const requirements = firstRequirementArray(candidates).map(normalizeRequirement).filter(Boolean);
+  const requirements = rawRequirements.map(normalizeRequirement).filter(Boolean);
   const responseIntegrity = findResponseIntegrityMetadata(parsedEnvelope)
     ?? firstRequirementArray(candidates).map(requirement => findResponseIntegrityMetadata(requirement)).find(Boolean)
     ?? responseIntegrityFromHeaders(headers);
