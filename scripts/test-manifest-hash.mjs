@@ -70,6 +70,15 @@ assert.equal(
   }).errors[0],
   "utf8_bom",
 );
+const nonNfcBytes = new TextEncoder().encode(JSON.stringify({
+  ...valid,
+  description: "Café",
+  manifestHash: manifestHash({ ...valid, description: "Café" }),
+}));
+assert.ok(verifyErc8257Manifest(nonNfcBytes, {
+  expectedMetadataURI: valid.metadataURI,
+  expectedCreatorAddress: valid.creatorAddress,
+}).errors.includes("non_nfc_string"));
 assert.ok(verifyErc8257Manifest(validBytes, {
   expectedMetadataURI: "https://agentic.example/.well-known/ai-tool/other.json",
   expectedCreatorAddress: valid.creatorAddress,
