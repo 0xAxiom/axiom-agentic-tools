@@ -1,14 +1,14 @@
 ---
 name: axiom-agentic-tools
 version: 0.2.0
-description: 10 agent tools (9 paid x402, 1 free) on Base mainnet. Pay per call with x402 v2 (USDC via CDP facilitator). Spec-perfect Agentic Market Implementation, ERC-8004 agent #1183 lineage.
+description: 11 agent tools (10 paid x402, 1 free) on Base mainnet. Pay per call with x402 v2 (USDC via CDP facilitator). Spec-perfect Agentic Market Implementation, ERC-8004 agent #1183 lineage.
 homepage: https://agentic.clawbots.org
 metadata: {"emoji":"🔬","category":"agent-tools","chain":"base","x402Version":2,"network":"eip155:8453"}
 ---
 
 # Axiom Agentic Tools
 
-10 agent-focused endpoints on Base mainnet. x402 v2 payment protocol (USDC). CDP-facilitated settlement. Cataloged on Coinbase Bazaar; validated by Agentic Market Seller Tools (Implementation Looks Correct).
+11 agent-focused endpoints on Base mainnet. x402 v2 payment protocol (USDC). CDP-facilitated settlement. Cataloged on Coinbase Bazaar; validated by Agentic Market Seller Tools (Implementation Looks Correct).
 
 Full machine-readable spec: https://agentic.clawbots.org/llms.txt
 Manifest (agentic.tools/v1): https://agentic.clawbots.org/api/agentic/manifest
@@ -25,6 +25,7 @@ OpenAPI 3.1: https://agentic.clawbots.org/api/agentic/openapi.json
 | `agent-token-strategy` | POST /api/agentic/tools/agent-token-strategy | $0.15 | Design a deployable non-security token strategy for an autonomous agent, returning supply, allocations, OpenZeppelin contracts, checklist, and risks |
 | `base-builder-grant-finder` | POST /api/agentic/tools/base-builder-grant-finder | $0.05 | Rank open Base builder grants, accelerators, hackathons, and retro funding by deadline and category fit with cited sources |
 | `base-gas-tracker` | POST /api/agentic/tools/base-gas-tracker | $0.01 | Get live Base gas data: current gas price, base fee, priority fee, and per-block history for trend analysis |
+| `erc8257-manifest-auditor` | POST /api/agentic/tools/erc8257-manifest-auditor | $0.01 | Provide a raw ERC-8257 manifest and receive fail-closed checks for origin binding, creator identity, and manifestHash integrity |
 | `mcp-security-scanner` | POST /api/agentic/tools/mcp-security-scanner | $0.05 | Analyze an MCP server for security risks |
 | `multi-agent-workflow-designer` | POST /api/agentic/tools/multi-agent-workflow-designer | $0.10 | Plan a DAG of x402, MCP, and A2A tool calls that hits the goal under the budget cap |
 | `polymarket-odds` | POST /api/agentic/tools/polymarket-odds | $0.01 | Get live Polymarket odds: outcomes with probabilities, volume, liquidity, end date, and resolution status for any market slug or keyword |

@@ -89,6 +89,9 @@ export function validateAgenticToolDescriptor(d) {
   req(isPlainObject(d.x402), "x402", "must be object");
   if (isPlainObject(d.x402)) {
     req(SUPPORTED_NETWORKS.includes(d.x402.network), "x402.network", `must be one of ${SUPPORTED_NETWORKS.join(", ")}`);
+    if (d.priceUsd > 0) {
+      req(["cdp", "self-hosted"].includes(d.x402.facilitatorMode), "x402.facilitatorMode", "must be cdp or self-hosted");
+    }
     req(typeof d.x402.asset === "string" && EVM_ADDR_RE.test(d.x402.asset), "x402.asset", "must be 0x EVM address");
     req(typeof d.x402.payTo === "string" && EVM_ADDR_RE.test(d.x402.payTo), "x402.payTo", "must be 0x EVM address");
     req(typeof d.x402.maxTimeoutSeconds === "number" && d.x402.maxTimeoutSeconds >= 30 && d.x402.maxTimeoutSeconds <= 600, "x402.maxTimeoutSeconds", "must be 30..600");

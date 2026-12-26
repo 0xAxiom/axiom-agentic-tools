@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "agent-revenue-optimizer",
   "name": "Agent Revenue Optimizer",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/agent-revenue-optimizer.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/agent-revenue-optimizer",
   "mcpName": "agent-revenue-optimizer",
+  "pricing": [
+    {
+      "amount": "100000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -36,6 +45,18 @@
         "minimum": 0,
         "maximum": 1000000,
         "description": "Optional estimate of how many paid calls per month the endpoint currently receives. Used to scale recommendation impact_usd_per_month from a per-call delta to a monthly figure. Defaults to 1000 if omitted."
+      },
+      "probe_method": {
+        "type": "string",
+        "enum": [
+          "GET",
+          "POST"
+        ],
+        "description": "HTTP method used for the unauthenticated endpoint probe. Defaults to GET; POST is useful for JSON-body tools."
+      },
+      "probe_body": {
+        "type": "object",
+        "description": "Optional JSON body sent only when probe_method is POST. Do not include credentials or payment headers."
       }
     }
   },
@@ -240,5 +261,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-b484d2000072662474b04d9564eb5bbef605fa62d7ce81d0271d02795b5f67eb"
+  "manifestHash": "0xb7cd3867c8ae95eaf45b3bcc642d7e9c4fe31b29266f02f1d877b027ea01d05c"
 }

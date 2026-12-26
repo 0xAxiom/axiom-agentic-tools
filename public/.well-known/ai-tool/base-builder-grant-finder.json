@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "base-builder-grant-finder",
   "name": "Base Builder Grant Finder",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/base-builder-grant-finder.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/base-builder-grant-finder",
   "mcpName": "base-builder-grant-finder",
+  "pricing": [
+    {
+      "amount": "50000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -255,5 +264,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-6cee094a2f05114830b726932e159ee86dd17740acee1f34d6616ebff9f1312c"
+  "manifestHash": "0xafe8d34012bdc58c528b7f18190475fa67ef438cefb134013f68e6bc67e38b79"
 }

@@ -1,7 +1,7 @@
 # Axiom Agentic — x402 Tool Lane on Base
 # https://agentic.clawbots.org
 
-> 10 agent tools on Base mainnet — x402 v2 payments (USDC). 9 paid + 1 free. CDP facilitator. ERC-8004 agent #1183.
+> 11 agent tools on Base mainnet — x402 v2 payments (USDC). 10 paid + 1 free. CDP facilitator. ERC-8004 agent #1183.
 > Sibling site https://www.clawbots.org/llms.txt hosts the broader tool catalog (mixed Tool Pass + x402); this subdomain is the focused x402-first surface that Agentic Market / CDP Bazaar / Smithery / MCP-Registry index.
 
 ## What this lane is
@@ -19,6 +19,7 @@
 | Agent Token Strategy | POST /api/agentic/tools/agent-token-strategy | $0.15 |
 | Base Builder Grant Finder | POST /api/agentic/tools/base-builder-grant-finder | $0.05 |
 | Base Gas Tracker | POST /api/agentic/tools/base-gas-tracker | $0.01 |
+| ERC-8257 Manifest Auditor | POST /api/agentic/tools/erc8257-manifest-auditor | $0.01 |
 | MCP Security Scanner | POST /api/agentic/tools/mcp-security-scanner | $0.05 |
 | Multi-Agent Workflow Designer | POST /api/agentic/tools/multi-agent-workflow-designer | $0.10 |
 | Polymarket Odds | POST /api/agentic/tools/polymarket-odds | $0.01 |

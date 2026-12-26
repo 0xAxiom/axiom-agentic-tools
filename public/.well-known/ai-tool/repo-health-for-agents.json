@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "repo-health-for-agents",
   "name": "Repo Health Auditor",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/repo-health-for-agents.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/repo-health-for-agents",
   "mcpName": "repo-health-for-agents",
+  "pricing": [
+    {
+      "amount": "0",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -228,5 +237,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-1468b7459243f592ca88aa999fb8d8c862549ec52090a36baad0494ea995025d"
+  "manifestHash": "0x542a652e4c16e334ba835c5f44bd7995e57b474a917fdebc288abb85a1942a78"
 }

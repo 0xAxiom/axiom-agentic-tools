@@ -13,6 +13,7 @@ export const spec = {
     payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     network: "base",
+    facilitatorMode: "cdp",
     maxTimeoutSeconds: 60,
   },
   inputSchema: {

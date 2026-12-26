@@ -7,7 +7,7 @@
  */
 
 import { size } from "../_lib/registry.mjs";
-import { isCdpFacilitator, USDC_BASE_ADDR, DEFAULT_NETWORK, normalizeNetwork } from "../_lib/x402.mjs";
+import { isCdpFacilitator, USDC_BASE_ADDR, DEFAULT_NETWORK, normalizeNetwork, buildPaymentCapabilitySummary } from "../_lib/x402.mjs";
 import { MCP_PROTOCOL_VERSION } from "../_lib/mcp.mjs";
 
 export default async function handler(req, res) {
@@ -34,6 +34,10 @@ export default async function handler(req, res) {
     toolCount,
     facilitatorUrl: process.env.X402_FACILITATOR_URL || "https://api.cdp.coinbase.com/platform/v2/x402",
     facilitatorIsCdp: isCdpFacilitator(),
+    paymentCapabilities: buildPaymentCapabilitySummary({
+      facilitatorUrl: process.env.X402_FACILITATOR_URL || "https://api.cdp.coinbase.com/platform/v2/x402",
+      nodeEnv: process.env.NODE_ENV,
+    }),
     mcpProtocolVersion: MCP_PROTOCOL_VERSION,
     payTo: process.env.X402_PAY_TO || "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     network: normalizeNetwork(process.env.X402_NETWORK || DEFAULT_NETWORK),
