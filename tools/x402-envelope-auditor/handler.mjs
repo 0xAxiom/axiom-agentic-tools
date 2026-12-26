@@ -46,6 +46,13 @@ function inputByteLength(value) {
 
 function assertBoundedInput(envelope, headers) {
   const entries = headerEntries(headers);
+  const normalizedNames = new Set();
+  for (const [name] of entries) {
+    if (normalizedNames.has(name)) {
+      throw new AgenticToolError("bad_input", `duplicate header names are not allowed after case normalization: ${name}`);
+    }
+    normalizedNames.add(name);
+  }
   if (entries.length > MAX_HEADER_COUNT) {
     throw new AgenticToolError("bad_input", `headers exceed the ${MAX_HEADER_COUNT}-header limit`);
   }

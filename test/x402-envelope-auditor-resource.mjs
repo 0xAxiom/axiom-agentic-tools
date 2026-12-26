@@ -98,4 +98,9 @@ assert.notEqual(nonDefaultPort.decision, "allow");
 assert.deepEqual(nonDefaultPort.resourceBinding.ports, ["8443"]);
 assert.match(nonDefaultPort.warnings.join(" | "), /non-default HTTPS port/);
 
+await assert.rejects(
+  () => handler({ input: { envelope: base, headers: { "Payment-Required": "one", "payment-required": "two" } } }),
+  error => error?.code === "bad_input" && /duplicate header names/.test(error.message),
+);
+
 console.log("x402-envelope-auditor resource binding guard: pass");
