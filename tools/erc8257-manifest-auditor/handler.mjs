@@ -48,6 +48,7 @@ function auditManifest(raw, expected = {}) {
       const metadata = new URL(metadataURI);
       const target = new URL(endpoint);
       if (metadata.protocol !== "https:" || target.protocol !== "https:") checks.push(fail("https", "metadataURI and endpoint must use HTTPS"));
+      else if (metadata.username || metadata.password || target.username || target.password) checks.push(fail("credentials", "metadataURI and endpoint must not contain URL credentials"));
       else if (metadata.origin !== target.origin) checks.push(fail("sameOrigin", "metadataURI and endpoint must share an origin"));
       else checks.push(pass("sameOrigin", "metadataURI and endpoint share an HTTPS origin"));
     } catch { checks.push(fail("urls", "metadataURI and endpoint must be absolute URLs")); }
