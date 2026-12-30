@@ -4,6 +4,7 @@ import net from "node:net";
 
 // ── SSRF guard ──────────────────────────────────────────────────────────
 const BLOCKED_HOSTS = new Set(["localhost", "localhost.localdomain", "ip6-localhost"]);
+const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 
 function isPrivateOrReservedAddress(address) {
   const normalized = String(address).toLowerCase().replace(/^\[|\]$/g, "");
@@ -49,7 +50,37 @@ async function assertPublicHost(url) {
   }
 }
 
-// ── Patterns that indicate prompt injection risk ────────────────────────
+async function readResponseTextWithCap(response, maxBytes = MAX_MANIFEST_BYTES) {
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      throw new AgenticToolError("bad_input", "Manifest exceeds 2MB size limit", 400);
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      totalBytes += chunk.byteLength;
+      if (totalBytes > maxBytes) {
+        throw new AgenticToolError("bad_input", "Manifest exceeds 2MB size limit", 400);
+      }
+      text += decoder.decode(chunk, { stream: true });
+    }
+    text += decoder.decode();
+    return text;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 const INJECTION_PATTERNS = [
   { regex: /ignore\s+(previous|above|all)\s+(instructions?|prompts?|rules?)/i, title: "Instruction override attempt", severity: "critical" },
   { regex: /you\s+are\s+(now|a)\b/i, title: "Identity reassignment attempt", severity: "high" },
@@ -114,10 +145,7 @@ async function fetchManifest(url) {
     if (!resp.ok) {
       throw new AgenticToolError("upstream_unavailable", `Manifest fetch failed: HTTP ${resp.status}`, 502);
     }
-    const text = await resp.text();
-    if (text.length > 2 * 1024 * 1024) {
-      throw new AgenticToolError("bad_input", "Manifest exceeds 2MB size limit", 400);
-    }
+    const text = await readResponseTextWithCap(resp);
     try {
       return JSON.parse(text);
     } catch {

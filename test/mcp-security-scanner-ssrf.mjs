@@ -25,3 +25,21 @@ assert.equal(raw.serverName, "fixture");
 assert.equal(raw.toolCount, 1);
 
 console.log("mcp-security-scanner DNS/redirect SSRF regression: pass");
+
+const oversizedManifest = "{" + "x".repeat(2 * 1024 * 1024) + "}";
+const previousFetch = globalThis.fetch;
+globalThis.fetch = async () => new Response(oversizedManifest, {
+  status: 200,
+  headers: { "content-type": "application/json" },
+});
+try {
+  await assert.rejects(
+    () => handler({ input: { manifestUrl: "https://1.1.1.1/.well-known/mcp.json" } }),
+    error => error?.code === "bad_input" && /2MB size limit/.test(error.message),
+    "expected streamed manifest size cap",
+  );
+} finally {
+  globalThis.fetch = previousFetch;
+}
+
+console.log("mcp-security-scanner streamed manifest size cap regression: pass");
