@@ -17,6 +17,7 @@ export const spec = {
   priceUsd: 0.15,
   x402: {
     network: "base",
+    facilitatorMode: "cdp",
     asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     maxTimeoutSeconds: 60,

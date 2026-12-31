@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "base-gas-tracker",
   "name": "Base Gas Tracker",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/base-gas-tracker.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/base-gas-tracker",
   "mcpName": "base-gas-tracker",
+  "pricing": [
+    {
+      "amount": "10000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -93,5 +102,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-6275b746318dd299f35803a82d53d3f554ed6bc26ebc4b3d89f8b2649cfd59f2"
+  "manifestHash": "0xfe216e2fc385b0ac521353a4fd71505cbb838bbb6794f74175088f2997862683"
 }

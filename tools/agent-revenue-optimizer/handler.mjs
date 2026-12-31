@@ -120,11 +120,16 @@ async function probe(url, opts = {}) {
     const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
     let res;
     try {
+      const method = opts.method || "GET";
+      const requestBody = method === "POST" ? JSON.stringify(opts.body ?? {}) : undefined;
       res = await globalThis.fetch(currentUrl, {
-        method: opts.method || "GET",
+        method,
         redirect: "manual",
         signal: controller.signal,
-        headers: { accept: "application/json,*/*;q=0.5" },
+        headers: method === "POST"
+          ? { accept: "application/json,*/*;q=0.5", "content-type": "application/json" }
+          : { accept: "application/json,*/*;q=0.5" },
+        body: requestBody,
       });
     } catch (err) {
       clearTimeout(timer);
@@ -342,8 +347,16 @@ export async function handler({ input }) {
   const assumedCalls = Number.isInteger(input.assumed_monthly_paid_calls)
     ? input.assumed_monthly_paid_calls
     : 1000;
+  const probeMethod = input.probe_method ?? "GET";
+  if (probeMethod !== "GET" && probeMethod !== "POST") {
+    throw new AgenticToolError("bad_input", "probe_method must be GET or POST");
+  }
+  const probeBody = input.probe_body ?? {};
+  if (probeBody === null || typeof probeBody !== "object" || Array.isArray(probeBody)) {
+    throw new AgenticToolError("bad_input", "probe_body must be a JSON object");
+  }
 
-  const endpointProbe = await probe(endpointUrl, { method: "GET" });
+  const endpointProbe = await probe(endpointUrl, { method: probeMethod, body: probeBody });
   const envelope = safeParseJson(endpointProbe.bodyText);
   const accept = extractFirstAccept(envelope);
 

@@ -1,4 +1,5 @@
 {
+  "type": "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1",
   "schemaVersion": "erc-8257-tool-manifest/v1",
   "slug": "polymarket-odds",
   "name": "Polymarket Odds",
@@ -8,6 +9,14 @@
   "metadataURI": "https://agentic.clawbots.org/.well-known/ai-tool/polymarket-odds.json",
   "endpoint": "https://agentic.clawbots.org/api/agentic/tools/polymarket-odds",
   "mcpName": "polymarket-odds",
+  "pricing": [
+    {
+      "amount": "10000",
+      "asset": "eip155:8453/erc20:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "recipient": "eip155:8453:0xef2cc7d15d3421629f93ffa39727f14179f31c75",
+      "protocol": "x402"
+    }
+  ],
   "payment": {
     "protocol": "x402",
     "version": 2,
@@ -106,5 +115,5 @@
     "wallet": "0xef2cc7d15d3421629f93ffa39727f14179f31c75"
   },
   "supportUrl": "https://github.com/0xAxiom/axiom-agentic-tools/issues",
-  "manifestHash": "sha256-eb19126d2f58983f8d8b62ee18ee633c3d90018bfbeaa513c59392c662c29892"
+  "manifestHash": "0xed8e9b410eba775b6c8722961ea485d8bebcfaff66a9ed5b4ae6ad4e056886d2"
 }

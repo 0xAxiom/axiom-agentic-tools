@@ -216,8 +216,15 @@ async function check8_erc8257_manifests() {
     }
     const doc = JSON.parse(readFileSync(file, "utf8"));
     if (doc.schemaVersion !== "erc-8257-tool-manifest/v1") fail("erc8257-ai-tool", `${tool.slug}: schemaVersion drift`);
+    if (doc.type !== "https://ercs.ethereum.org/ERCS/erc-8257#tool-manifest-v1") fail("erc8257-ai-tool", `${tool.slug}: ERC-8257 type URI missing or drifted`);
     if (doc.metadataURI !== tool.manifestUrl) fail("erc8257-ai-tool", `${tool.slug}: metadataURI is not origin-bound to manifestUrl`);
     if (!doc.creatorAddress || !doc.endpoint || !doc.payment || !doc.verifiability) fail("erc8257-ai-tool", `${tool.slug}: required manifest fields missing`);
+    if (!Array.isArray(doc.pricing) || doc.pricing.length !== 1) fail("erc8257-ai-tool", `${tool.slug}: pricing must contain exactly one x402 row`);
+    const pricing = doc.pricing?.[0];
+    if (!pricing || pricing.protocol !== "x402") fail("erc8257-ai-tool", `${tool.slug}: pricing.protocol must be x402`);
+    if (!pricing || pricing.amount !== doc.payment.maxAmountRequired) fail("erc8257-ai-tool", `${tool.slug}: pricing.amount must match payment.maxAmountRequired`);
+    if (!pricing || pricing.asset !== `${doc.payment.network}/erc20:${String(doc.payment.asset).toLowerCase()}`) fail("erc8257-ai-tool", `${tool.slug}: pricing.asset must bind payment network and asset`);
+    if (!pricing || pricing.recipient !== `${doc.payment.network}:${String(doc.payment.payTo).toLowerCase()}`) fail("erc8257-ai-tool", `${tool.slug}: pricing.recipient must bind payment network and payTo`);
     if (doc.verifiability?.tier !== "self-attested") fail("erc8257-ai-tool", `${tool.slug}: default verifiability tier must be self-attested`);
     if (doc.verifiability?.tier === "hardware-attested" && !doc.verifiability?.providerEndpoint) fail("erc8257-ai-tool", `${tool.slug}: hardware attestation needs providerEndpoint`);
     const { manifestHash: recorded, ...hashable } = doc;

@@ -16,6 +16,7 @@ export const spec = {
   priceUsd: 0.1,
   x402: {
     network: "base",
+    facilitatorMode: "cdp",
     asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
     payTo: "0xef2cc7d15d3421629f93ffa39727f14179f31c75",
     maxTimeoutSeconds: 60,
@@ -37,6 +38,15 @@ export const spec = {
         minimum: 0,
         maximum: 1000000,
         description: "Optional estimate of how many paid calls per month the endpoint currently receives. Used to scale recommendation impact_usd_per_month from a per-call delta to a monthly figure. Defaults to 1000 if omitted.",
+      },
+      probe_method: {
+        type: "string",
+        enum: ["GET", "POST"],
+        description: "HTTP method used for the unauthenticated endpoint probe. Defaults to GET; POST is useful for JSON-body tools.",
+      },
+      probe_body: {
+        type: "object",
+        description: "Optional JSON body sent only when probe_method is POST. Do not include credentials or payment headers.",
       },
     },
   },

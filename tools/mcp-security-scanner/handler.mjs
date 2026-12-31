@@ -1,21 +1,86 @@
 import { AgenticToolError } from "../../api/_lib/errors.mjs";
+import dns from "node:dns/promises";
+import net from "node:net";
 
 // ── SSRF guard ──────────────────────────────────────────────────────────
-const BLOCKED_HOSTS = /^(localhost|127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|0\.0\.0\.0|::1|\[::1\])/i;
+const BLOCKED_HOSTS = new Set(["localhost", "localhost.localdomain", "ip6-localhost"]);
+const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 
-function assertPublicHost(url) {
+function isPrivateOrReservedAddress(address) {
+  const normalized = String(address).toLowerCase().replace(/^\[|\]$/g, "");
+  if (normalized === "::1" || normalized === "0.0.0.0" || normalized === "::") return true;
+  if (net.isIPv4(normalized)) {
+    const [a, b] = normalized.split(".").map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+  }
+  if (net.isIPv6(normalized)) {
+    return normalized.startsWith("fc") || normalized.startsWith("fd") ||
+      normalized.startsWith("fe8") || normalized.startsWith("fe9") ||
+      normalized.startsWith("fea") || normalized.startsWith("feb") || normalized.startsWith("ff");
+  }
+  return true;
+}
+
+async function assertPublicHost(url) {
   try {
-    const { hostname } = new URL(url);
-    if (BLOCKED_HOSTS.test(hostname)) {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") {
+      throw new AgenticToolError("bad_input", "Manifest URLs must use HTTPS", 400);
+    }
+    const hostname = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    if (BLOCKED_HOSTS.has(hostname) || isPrivateOrReservedAddress(hostname)) {
       throw new AgenticToolError("bad_input", `Private/local URLs are not allowed: ${hostname}`, 400);
     }
+    if (net.isIP(hostname)) return parsed;
+    let addresses;
+    try {
+      addresses = await dns.lookup(hostname, { all: true, verbatim: true });
+    } catch {
+      throw new AgenticToolError("upstream_unavailable", `DNS lookup failed: ${hostname}`, 502);
+    }
+    if (!addresses.length || addresses.some(({ address }) => isPrivateOrReservedAddress(address))) {
+      throw new AgenticToolError("bad_input", `${hostname} resolves to a private or reserved address`, 400);
+    }
+    return parsed;
   } catch (e) {
     if (e instanceof AgenticToolError) throw e;
     throw new AgenticToolError("bad_input", `Invalid URL: ${url}`, 400);
   }
 }
 
-// ── Patterns that indicate prompt injection risk ────────────────────────
+async function readResponseTextWithCap(response, maxBytes = MAX_MANIFEST_BYTES) {
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      throw new AgenticToolError("bad_input", "Manifest exceeds 2MB size limit", 400);
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      totalBytes += chunk.byteLength;
+      if (totalBytes > maxBytes) {
+        throw new AgenticToolError("bad_input", "Manifest exceeds 2MB size limit", 400);
+      }
+      text += decoder.decode(chunk, { stream: true });
+    }
+    text += decoder.decode();
+    return text;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
+
 const INJECTION_PATTERNS = [
   { regex: /ignore\s+(previous|above|all)\s+(instructions?|prompts?|rules?)/i, title: "Instruction override attempt", severity: "critical" },
   { regex: /you\s+are\s+(now|a)\b/i, title: "Identity reassignment attempt", severity: "high" },
@@ -62,24 +127,32 @@ const ALL_CHECKS = ["prompt-injection", "exfiltration", "resource-access", "priv
  * Fetch and parse an MCP manifest from a URL.
  */
 async function fetchManifest(url) {
-  assertPublicHost(url);
-  const resp = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "axiom-mcp-scanner/1.0" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!resp.ok) {
-    throw new AgenticToolError("upstream_unavailable", `Manifest fetch failed: HTTP ${resp.status}`, 502);
+  let currentUrl = url;
+  for (let redirects = 0; redirects <= 3; redirects += 1) {
+    await assertPublicHost(currentUrl);
+    const resp = await fetch(currentUrl, {
+      headers: { Accept: "application/json", "User-Agent": "axiom-mcp-scanner/1.0" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (resp.status >= 300 && resp.status < 400) {
+      const location = resp.headers.get("location");
+      if (!location) throw new AgenticToolError("upstream_unavailable", "Manifest redirect omitted Location", 502);
+      if (redirects === 3) throw new AgenticToolError("upstream_unavailable", "Manifest exceeded redirect limit", 502);
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+    if (!resp.ok) {
+      throw new AgenticToolError("upstream_unavailable", `Manifest fetch failed: HTTP ${resp.status}`, 502);
+    }
+    const text = await readResponseTextWithCap(resp);
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new AgenticToolError("bad_input", "Manifest is not valid JSON", 400);
+    }
   }
-  const text = await resp.text();
-  if (text.length > 2 * 1024 * 1024) {
-    throw new AgenticToolError("bad_input", "Manifest exceeds 2MB size limit", 400);
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new AgenticToolError("bad_input", "Manifest is not valid JSON", 400);
-  }
+  throw new AgenticToolError("upstream_unavailable", "Manifest redirect limit exceeded", 502);
 }
 
 /**
