@@ -70,8 +70,16 @@ async function rpcBatch(calls, timeout = 8000) {
     });
     _rpcId += calls.length;
     if (!res.ok) throw new AgenticToolError("upstream_unavailable", `Base RPC HTTP ${res.status}`);
-    const results = await res.json();
-    return Array.isArray(results) ? results : [results];
+    const payload = await res.json();
+    const results = Array.isArray(payload) ? payload : [payload];
+    const failed = results.find(result => result?.error);
+    if (failed) {
+      throw new AgenticToolError("upstream_unavailable", `Base RPC method failed: ${failed.error.message || "unknown RPC error"}`);
+    }
+    if (results.length !== calls.length) {
+      throw new AgenticToolError("upstream_unavailable", "Base RPC returned an incomplete batch response");
+    }
+    return results;
   } catch (e) {
     if (e instanceof AgenticToolError) throw e;
     if (e.name === "AbortError") throw new AgenticToolError("upstream_timeout", "Base RPC timed out");
